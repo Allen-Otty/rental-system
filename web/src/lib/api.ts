@@ -40,7 +40,7 @@ function toError(status: number, data: unknown): ApiError {
   return new ApiError(status, status >= 500 ? "The server had a problem. Try again in a moment." : "Something went wrong.");
 }
 
-async function refreshAccess(): Promise<boolean> {
+async function performRefresh(): Promise<boolean> {
   let refresh: string | null = null;
   try { refresh = localStorage.getItem(REFRESH_KEY); } catch { /* ignore */ }
   if (!refresh) return false;
@@ -49,6 +49,14 @@ async function refreshAccess(): Promise<boolean> {
   const data = await res.json();
   tokens.set(data.access, data.refresh ?? refresh);
   return true;
+}
+
+let refreshInFlight: Promise<boolean> | null = null;
+function refreshAccess(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = performRefresh().catch(() => false).finally(() => { refreshInFlight = null; });
+  }
+  return refreshInFlight;
 }
 
 type Opts = { method?: string; body?: unknown; query?: Record<string, string | number | boolean | undefined | null>; form?: FormData; signal?: AbortSignal };

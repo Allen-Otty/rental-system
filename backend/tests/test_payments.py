@@ -123,3 +123,16 @@ def _admin():
     from apps.accounts.models import Role
     from tests.conftest import make_user
     return make_user("0711999999", Role.ADMIN)
+
+def test_late_second_rent_payment_is_parked_for_reconciliation(landlord, tenant, lease_setup):
+    _, inv = lease_setup
+    first = services.start_stk(tenant, "rent", inv.id, 20000)
+    second = services.start_stk(tenant, "rent", inv.id, 10000)
+    assert callback(first.checkout_request_id, amount=20000, receipt="LATE-FIRST").status_code == 200
+    assert callback(second.checkout_request_id, amount=10000, receipt="LATE-SECOND").status_code == 200
+    second.refresh_from_db()
+    assert second.status == "mismatch"
+    assert inv.payments.count() == 1
+    assert inv.balance() == Decimal("4000.00")
+    assert Wallet.for_user(landlord).balance == Decimal("19400.00")
+    assert Wallet.system(WalletKind.PLATFORM).balance == Decimal("600.00")
