@@ -12,6 +12,8 @@ from .services import HandlerRefused, fee_split, hold_funds, post, register
 @register(TxnPurpose.RENT)
 def rent_paid(txn):
     inv = RentInvoice.objects.select_for_update().select_related("lease__unit__property").get(pk=txn.ref_id)
+    if inv.lease.tenant_id != txn.payer_id or txn.amount <= 0 or txn.amount > inv.balance():
+        raise HandlerRefused("Rent payment no longer matches the invoice; reconciliation required.")
     RentPayment.objects.create(invoice=inv, amount=txn.amount, method=PaymentMethod.MPESA, reference=txn.mpesa_receipt,
                                paid_on=date.today(), recorded_by=None, note="Paid in the app")
     landlord = inv.lease.unit.property.landlord
