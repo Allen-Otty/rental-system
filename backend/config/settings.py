@@ -48,6 +48,10 @@ INSTALLED_APPS = [
     "apps.services",
     "apps.tenant_requests",
     "apps.callcenter",
+    "apps.payments",
+    "apps.orders",
+    "apps.messaging",
+    "apps.adminops",
     "apps.audit",
 ]
 
@@ -113,7 +117,7 @@ REST_FRAMEWORK = {
     "DEFAULT_FILTER_BACKENDS": ["django_filters.rest_framework.DjangoFilterBackend"],
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"otp": "30/hour", "login": "30/hour", "signup": "10/hour",
-                              "email_resend": "5/hour", "pay": "10/hour"},
+                              "email_resend": "5/hour", "pay": "10/hour", "chat": "120/hour"},
 }
 
 from datetime import timedelta  # noqa: E402
@@ -191,3 +195,15 @@ if not DEBUG:
 TELEPHONY_BACKEND = os.environ.get("TELEPHONY_BACKEND", "mock")  # "mock" (dev/tests) or "africastalking"
 AT_VOICE_NUMBER = os.environ.get("AT_VOICE_NUMBER", "")          # your Africa's Talking voice number
 TELEPHONY_WEBHOOK_SECRET = os.environ.get("TELEPHONY_WEBHOOK_SECRET", "")  # random string used in the webhook URL; empty disables it
+
+# --- Money. Rates are server-side and configurable; confirm them before going live. ---
+PLATFORM_FEE_PERCENT = os.environ.get("PLATFORM_FEE_PERCENT", "3")      # kept from rent and released deposits
+SERVICE_FEE_PERCENT = os.environ.get("SERVICE_FEE_PERCENT", "10")       # kept from service orders
+PAYOUT_MIN_KES = int(os.environ.get("PAYOUT_MIN_KES", "100"))
+PAYOUT_BACKEND = os.environ.get("PAYOUT_BACKEND", "mock")              # "mock" or "daraja" (M-Pesa B2C)
+MPESA_B2C_INITIATOR = os.environ.get("MPESA_B2C_INITIATOR", "")
+MPESA_B2C_SECURITY_CREDENTIAL = os.environ.get("MPESA_B2C_SECURITY_CREDENTIAL", "")
+MPESA_B2C_SHORTCODE = os.environ.get("MPESA_B2C_SHORTCODE", "")
+ORDER_OFFER_SECONDS = int(os.environ.get("ORDER_OFFER_SECONDS", "40"))
+ORDER_AUTO_RELEASE_HOURS = int(os.environ.get("ORDER_AUTO_RELEASE_HOURS", "24"))
+JOBS_SECRET = os.environ.get("JOBS_SECRET", "")  # lets a free external pinger run the minute jobs (no paid cron needed)

@@ -1,10 +1,12 @@
-# Render Blueprint (suggested hosting). Verify PostGIS is available on your Postgres plan.
+# Render Blueprint. Free tier: the web service sleeps after 15 minutes idle (first request is slow) and the free
+# Postgres database is deleted after 30 days unless upgraded. Fine for testing, not for real money.
 services:
   - type: web
     name: rental-api
     runtime: docker
     rootDir: backend
     region: frankfurt
+    plan: free
     healthCheckPath: /health/
     envVars:
       - key: SECRET_KEY
@@ -14,9 +16,9 @@ services:
       - key: ALLOWED_HOSTS
         value: rental-api.onrender.com
       - key: CORS_ALLOWED_ORIGINS
-        value: https://rental-system-lime.vercel.app
+        value: https://allen-otty.github.io,https://rental-system-lime.vercel.app
       - key: SMS_BACKEND
-        value: africastalking
+        value: console
       - key: AT_USERNAME
         sync: false
       - key: AT_API_KEY
@@ -27,13 +29,37 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      # Verification documents are written here. The free plan has no persistent disk, so they vanish on redeploy.
       - key: PRIVATE_MEDIA_ROOT
-        value: /data/private_media
-    disk:
-      name: private-media
-      mountPath: /data
-      sizeGB: 1
+        value: /tmp/private_media
+      # Money. Leave on "mock" until Safaricom has approved your shortcodes; nothing real moves in mock mode.
+      - key: MPESA_BACKEND
+        value: mock
+      - key: PAYOUT_BACKEND
+        value: mock
+      - key: MPESA_ENV
+        value: sandbox
+      - key: MPESA_CALLBACK_BASE_URL
+        value: https://rental-api.onrender.com
+      - key: MPESA_CALLBACK_SECRET
+        generateValue: true
+      - key: JOBS_SECRET
+        generateValue: true
+      - key: MPESA_CONSUMER_KEY
+        sync: false
+      - key: MPESA_CONSUMER_SECRET
+        sync: false
+      - key: MPESA_SHORTCODE
+        sync: false
+      - key: MPESA_PASSKEY
+        sync: false
+      - key: MPESA_B2C_INITIATOR
+        sync: false
+      - key: MPESA_B2C_SECURITY_CREDENTIAL
+        sync: false
+      - key: MPESA_B2C_SHORTCODE
+        sync: false
 databases:
   - name: rental-db
     region: frankfurt
-    plan: basic-256mb
+    plan: free

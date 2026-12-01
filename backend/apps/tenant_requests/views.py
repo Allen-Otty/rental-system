@@ -105,7 +105,10 @@ class MpesaCallbackView(APIView):
         with transaction.atomic():
             pay = MpesaPayment.objects.select_for_update().select_related("request").filter(checkout_request_id=checkout_id).first()
             if not pay:
-                log.warning("M-Pesa callback for unknown checkout id")
+                from apps.payments.services import handle_stk_callback
+
+                if not handle_stk_callback(cb):
+                    log.warning("M-Pesa callback for unknown checkout id")
                 return ack
             if pay.status != PaymentStatus.PENDING:  # Safaricom can retry; stay idempotent
                 return ack

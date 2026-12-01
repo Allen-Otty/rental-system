@@ -89,3 +89,27 @@ Support staff (existing `staff`/`admin` users with a `CallAgent` profile) take a
 Setup: create a `Queue` per phone-menu option (`ivr_digit` 1, 2, 3), a `CallAgent` for each support user (assign queues), and set `TELEPHONY_WEBHOOK_SECRET` to a long random string. `TELEPHONY_BACKEND=mock` (default) records calls without dialling. The `africastalking` backend and the XML replies in `VoiceWebhookView` are **untested against a live account**: try them in Africa's Talking's sandbox before going live. Agents answer on their registered phone numbers (the caller is bridged with `<Dial>`); a browser softphone is a later step.
 
 Privacy: the screen pop shows only name, role, active leases and overdue balance (never ID numbers or documents) and every lookup is written to the audit log. The menu tells callers the call may be recorded; confirm your recording and retention rules with a lawyer (Kenya Data Protection Act).
+
+## Money, orders, chat and admin (added)
+
+Everything below runs in **mock mode by default**: `MPESA_BACKEND=mock` and `PAYOUT_BACKEND=mock` move no real money.
+The live Daraja code (STK push already existed; B2C payouts are new) has not been run against Safaricom. Try the sandbox first.
+
+**Rates** (server-side, change before launch): `PLATFORM_FEE_PERCENT=3` on rent and released deposits, `SERVICE_FEE_PERCENT=10` on the price of a service order (tips go to the pro in full).
+
+| Area | Endpoints |
+|---|---|
+| Pay rent / deposit | `POST payments/rent/ {invoice, amount?, phone?}`, `POST payments/deposit/ {lease}`, poll `GET payments/transactions/<id>/`. Safaricom posts to the existing `payments/mpesa/callback/<secret>/`. |
+| Tenant hub | `GET mpesa/summary/` |
+| Wallet and payouts | `GET wallet/`, `POST wallet/payouts/ {amount}`; staff: `GET admin/payouts/`, `POST admin/payouts/run/`; B2C results: `payments/mpesa/b2c/<secret>/result/` |
+| Deposits | `POST deposits/<lease>/settle/ {outcome}` (landlord: refund, tenant: release), `POST deposits/<lease>/dispute/` |
+| Service orders | customer: `POST orders/`, `GET orders/`, `GET orders/active/`, `POST orders/<id>/confirm/`, `cancel/`, `dispute/`; pro: `GET pro/dashboard/`, `POST pro/status/ {online}`, `POST orders/<id>/accept/`, `decline/`, `advance/ {to}` |
+| Chat | `GET/POST conversations/`, `GET/POST conversations/<id>/messages/` (poll with `?after=<id>`), `GET chat/thread/` |
+| Lease signing | `POST agreements/ {lease}` (landlord), `GET agreements/<id>/`, `POST agreements/<id>/sign/ {password}` (landlord first, then tenant) |
+| Admin | `GET admin/dashboard/`, `GET admin/disputes/`, `POST admin/disputes/<id>/resolve/ {outcome, payee_amount?}`, `POST admin/providers/<id>/approve|reject/`, existing `admin/verifications/` |
+
+**Escrow.** Deposits and service-order payments go to an escrow wallet and are released, refunded or split exactly once. A dispute freezes the money until staff decide.
+
+**Minute jobs.** `python manage.py run_order_jobs`, or `POST ops/run-jobs/<JOBS_SECRET>/` from a free scheduler such as cron-job.org. It expires unanswered offers, offers the job to the next pros, cancels and refunds orders nobody took after 10 minutes, and auto-releases delivered orders after 24 hours.
+
+**E-signature.** A signature records the signer, time, IP and a SHA-256 of the exact wording, after a password re-check. This is an audit trail, not a certified e-signature service; have a lawyer review the agreement wording.

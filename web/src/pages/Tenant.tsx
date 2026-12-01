@@ -8,7 +8,7 @@ import type { Invoice, Lease, Unit } from "../lib/types";
 import { AreaField, FormError, Icon, PhotoSlot, TextField } from "../components/ui";
 import { Hero, Pill, Progress, SectionHead, Tile, useL } from "../components/kit";
 
-export interface Order { title: string; eta: string; step: number; rider: { name: string; plate: string; rating: number; trips: number } }
+export interface Order { title: string; eta: string; step: number; rider: { name: string; plate: string; rating: number | null; trips: number } }
 
 export function OrderTracker({ dark = false }: { dark?: boolean }) {
   const L = useL();
@@ -19,10 +19,10 @@ export function OrderTracker({ dark = false }: { dark?: boolean }) {
   const Wrap = dark ? Hero : "section";
   return (
     <Wrap className={dark ? "" : "card stack"} aria-label={L("Live order", "Agizo linaloendelea")}>
-      <div className="row between"><h2 className="h3"><Icon name="flame" size={20} /> {o.title}</h2><Pill tone="mango">{o.eta}</Pill></div>
+      <div className="row between"><h2 className="h3"><Icon name="flame" size={20} /> {o.title}</h2>{o.eta && <Pill tone="mango">{o.eta}</Pill>}</div>
       <Progress value={((o.step + 1) / steps.length) * 100} label={steps[o.step]} />
       <ol className="row between small" style={{ listStyle: "none", padding: 0, margin: "8px 0" }}>{steps.map((s, i) => <li key={s} aria-current={i === o.step ? "step" : undefined} style={{ fontWeight: i === o.step ? 800 : 500 }}>{s}</li>)}</ol>
-      <div className="row between"><p><strong>{o.rider.name}</strong> · {o.rider.plate}<br /><span className="muted small">{o.rider.rating} ★ ({o.rider.trips}+ {L("trips", "safari")})</span></p><Link className="btn btn-sm btn-mango" to="/services" style={{ width: "auto" }}><Icon name="map" size={16} />{L("Track", "Fuatilia")}</Link></div>
+      <div className="row between"><p><strong>{o.rider.name}</strong>{o.rider.plate ? ` · ${o.rider.plate}` : ""}<br /><span className="muted small">{o.rider.rating ? `${o.rider.rating} ★ ` : ""}({o.rider.trips} {L("trips", "safari")})</span></p><Link className="btn btn-sm btn-mango" to="/services" style={{ width: "auto" }}><Icon name="map" size={16} />{L("Track", "Fuatilia")}</Link></div>
     </Wrap>
   );
 }
