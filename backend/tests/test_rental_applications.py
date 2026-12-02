@@ -60,7 +60,7 @@ def test_tenant_applies_landlord_reviews_and_reservation_converts_to_lease(
     unit.refresh_from_db()
     assert unit.status == UnitStatus.RESERVED
 
-    confirmed = tenant_api.post(f"/api/v1/bookings/{booking_id}/confirm/")
+    confirmed = tenant_api.post(f"/api/v1/rental-bookings/{booking_id}/confirm/")
     assert confirmed.status_code == 200 and confirmed.data["status"] == "confirmed"
     lease_id = make_lease(landlord, unit)
     booking = RentalBooking.objects.get(pk=booking_id)
@@ -93,7 +93,7 @@ def test_tenant_can_cancel_reservation_and_unit_returns_to_available(
         f"/api/v1/applications/{app_id}/review/", {"status": "approved"}, format="json"
     )
     booking_id = approved.data["booking"]["id"]
-    cancelled = authed(tenant).post(f"/api/v1/bookings/{booking_id}/cancel/")
+    cancelled = authed(tenant).post(f"/api/v1/rental-bookings/{booking_id}/cancel/")
     assert cancelled.status_code == 200
     unit.refresh_from_db()
     assert unit.status == UnitStatus.AVAILABLE
