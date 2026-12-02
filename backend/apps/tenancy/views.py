@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.utils import timezone
@@ -13,13 +14,14 @@ from rest_framework.views import APIView
 from apps.accounts.models import Role
 from apps.accounts.permissions import IsPropertyManagerRole
 from apps.audit.utils import log_action
-from apps.properties.models import Unit
+from apps.properties.models import Unit, UnitStatus
 
 from . import services
 from .models import (LandlordSettings, Lease, LeaseStatus, MaintenanceRequest, MaintenanceUpdate, RentInvoice, RepairStatus,
+                     RentalApplication, RentalApplicationStatus, RentalBooking, RentalBookingStatus,
                      Vendor, ViewingRequest, ViewingStatus)
 from .serializers import (InvoiceSerializer, LandlordSettingsSerializer, LeaseSerializer, MaintenanceSerializer, PaymentSerializer,
-                          VendorSerializer, ViewingSerializer)
+                          RentalApplicationSerializer, RentalBookingSerializer, VendorSerializer, ViewingSerializer)
 
 
 def managed_units(user):
@@ -264,6 +266,167 @@ class ViewingViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.Retr
         serializer.instance.status = new_status
         serializer.instance.save(update_fields=["status"])
         log_action(u, f"viewing.{new_status}", inst)
+
+
+class RentalApplicationViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.RetrieveModelMixin,
+                               viewsets.GenericViewSet):
+    serializer_class = RentalApplicationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = RentalApplication.objects.select_related(
+            "unit", "unit__property", "applicant", "reviewed_by"
+        ).prefetch_related("booking")
+        if user.is_platform_staff:
+            return queryset
+        if user.role in (Role.LANDLORD, Role.AGENT):
+            return queryset.filter(unit__in=managed_units(user))
+        return queryset.filter(applicant=user)
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role != Role.TENANT:
+            raise PermissionDenied("Only tenant accounts can submit rental applications.")
+        unit = serializer.validated_data["unit"]
+        if not Unit.objects.public().filter(pk=unit.pk).exists():
+            raise ValidationError({"unit": "This home is not currently available for applications."})
+        if RentalApplication.objects.filter(
+            unit=unit, applicant=user,
+            status__in=[RentalApplicationStatus.SUBMITTED, RentalApplicationStatus.UNDER_REVIEW,
+                        RentalApplicationStatus.APPROVED],
+        ).exists():
+            raise ValidationError({"unit": "You already have an active application for this home."})
+        application = serializer.save(applicant=user)
+        log_action(user, "rental_application.submitted", application, unit=unit.pk)
+
+    @action(detail=True, methods=["post"], url_path="review")
+    def review(self, request, pk=None):
+        application = self.get_object()
+        user = request.user
+        if not managed_units(user).filter(pk=application.unit_id).exists() and not user.is_platform_staff:
+            raise PermissionDenied("Only the landlord or assigned agent can review this application.")
+        if set(request.data.keys()) - {"status", "landlord_note"}:
+            raise ValidationError("Only status and landlord_note can be changed during review.")
+        new_status = request.data.get("status")
+        allowed = [RentalApplicationStatus.UNDER_REVIEW, RentalApplicationStatus.APPROVED,
+                   RentalApplicationStatus.REJECTED]
+        if new_status not in allowed:
+            raise ValidationError({"status": "Choose under_review, approved or rejected."})
+        if application.status not in [RentalApplicationStatus.SUBMITTED, RentalApplicationStatus.UNDER_REVIEW]:
+            raise ValidationError({"status": "This application is no longer awaiting review."})
+
+        if new_status == RentalApplicationStatus.APPROVED:
+            with transaction.atomic():
+                unit = Unit.objects.select_for_update().select_related("property").get(pk=application.unit_id)
+                if unit.status != UnitStatus.AVAILABLE:
+                    raise ValidationError({"unit": "This unit is no longer available."}, code="conflict")
+                if Lease.objects.filter(unit=unit, status=LeaseStatus.ACTIVE).exists():
+                    raise ValidationError({"unit": "This unit already has an active tenancy."}, code="conflict")
+                if RentalBooking.objects.filter(
+                    unit=unit, status__in=[RentalBookingStatus.RESERVED, RentalBookingStatus.CONFIRMED]
+                ).exists():
+                    raise ValidationError({"unit": "This unit already has an active reservation."}, code="conflict")
+                application.status = RentalApplicationStatus.APPROVED
+                application.reviewed_by = user
+                application.reviewed_at = timezone.now()
+                application.landlord_note = str(request.data.get("landlord_note", ""))[:1500]
+                application.save(update_fields=["status", "reviewed_by", "reviewed_at", "landlord_note", "updated_at"])
+                booking = RentalBooking.objects.create(
+                    application=application, unit=unit, tenant=application.applicant,
+                    landlord=unit.property.landlord, agreed_rent=unit.rent_amount,
+                    deposit_amount=unit.deposit_amount or 0,
+                )
+                Unit.objects.filter(pk=unit.pk).update(status=UnitStatus.RESERVED)
+            log_action(user, "rental_application.approved", application, booking=booking.pk)
+            return Response({
+                "application": RentalApplicationSerializer(application, context={"request": request}).data,
+                "booking": RentalBookingSerializer(booking, context={"request": request}).data,
+            })
+        application.status = new_status
+        application.reviewed_by = user
+        application.reviewed_at = timezone.now()
+        application.landlord_note = str(request.data.get("landlord_note", ""))[:1500]
+        application.save(update_fields=["status", "reviewed_by", "reviewed_at", "landlord_note", "updated_at"])
+        log_action(user, f"rental_application.{new_status}", application)
+        return Response(RentalApplicationSerializer(application, context={"request": request}).data)
+
+    @action(detail=True, methods=["post"], url_path="withdraw")
+    def withdraw(self, request, pk=None):
+        application = self.get_object()
+        if application.applicant_id != request.user.id:
+            raise PermissionDenied("Only the applicant can withdraw this application.")
+        if application.status not in [RentalApplicationStatus.SUBMITTED, RentalApplicationStatus.UNDER_REVIEW]:
+            raise ValidationError({"status": "This application can no longer be withdrawn."})
+        application.status = RentalApplicationStatus.WITHDRAWN
+        application.save(update_fields=["status", "updated_at"])
+        log_action(request.user, "rental_application.withdrawn", application)
+        return Response(RentalApplicationSerializer(application, context={"request": request}).data)
+
+
+class RentalBookingViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
+    serializer_class = RentalBookingSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = RentalBooking.objects.select_related("application", "unit", "unit__property", "tenant", "landlord")
+        if user.is_platform_staff:
+            return queryset
+        if user.role in (Role.LANDLORD, Role.AGENT):
+            return queryset.filter(unit__in=managed_units(user))
+        return queryset.filter(tenant=user)
+
+    @action(detail=True, methods=["post"])
+    def confirm(self, request, pk=None):
+        booking = self.get_object()
+        if booking.tenant_id != request.user.id:
+            raise PermissionDenied("Only the tenant can confirm this reservation.")
+        if booking.status != RentalBookingStatus.RESERVED:
+            raise ValidationError({"status": "This reservation is not awaiting tenant confirmation."})
+        if booking.expires_at <= timezone.now():
+            self._release(booking, RentalBookingStatus.EXPIRED)
+            raise ValidationError({"status": "This reservation has expired."}, code="conflict")
+        booking.status = RentalBookingStatus.CONFIRMED
+        booking.confirmed_at = timezone.now()
+        booking.save(update_fields=["status", "confirmed_at", "updated_at"])
+        log_action(request.user, "rental_booking.confirmed", booking)
+        return Response(self.get_serializer(booking).data)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        booking = self.get_object()
+        is_tenant = booking.tenant_id == request.user.id
+        is_manager = managed_units(request.user).filter(pk=booking.unit_id).exists() or request.user.is_platform_staff
+        if not (is_tenant or is_manager):
+            raise PermissionDenied("You cannot cancel this reservation.")
+        if booking.status not in [RentalBookingStatus.RESERVED, RentalBookingStatus.CONFIRMED]:
+            raise ValidationError({"status": "This reservation is already closed."})
+        target = RentalApplicationStatus.WITHDRAWN if is_tenant else RentalApplicationStatus.REJECTED
+        self._release(booking, RentalBookingStatus.CANCELLED, application_status=target)
+        log_action(request.user, "rental_booking.cancelled", booking)
+        return Response(self.get_serializer(booking).data)
+
+    @staticmethod
+    @transaction.atomic
+    def _release(booking, status_value, application_status=None):
+        locked = RentalBooking.objects.select_for_update().select_related("unit").get(pk=booking.pk)
+        if locked.status not in [RentalBookingStatus.RESERVED, RentalBookingStatus.CONFIRMED]:
+            return locked
+        locked.status = status_value
+        locked.save(update_fields=["status", "updated_at"])
+        if application_status:
+            RentalApplication.objects.filter(pk=locked.application_id).update(status=application_status)
+        has_lease = Lease.objects.filter(unit=locked.unit, status=LeaseStatus.ACTIVE).exists()
+        has_booking = RentalBooking.objects.filter(
+            unit=locked.unit, status__in=[RentalBookingStatus.RESERVED, RentalBookingStatus.CONFIRMED]
+        ).exclude(pk=locked.pk).exists()
+        if not has_lease and not has_booking:
+            Unit.objects.filter(pk=locked.unit_id, status=UnitStatus.RESERVED).update(status=UnitStatus.AVAILABLE)
+        return locked
+
 
 
 class LandlordDashboardView(APIView):
