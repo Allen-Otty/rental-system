@@ -3,7 +3,7 @@ export interface Me { id: number; phone: string; email: string; full_name: strin
 export interface Media { id: number; url: string; kind: string; is_cover: boolean }
 export interface Unit {
   id: number; property_name: string; estate: string; landmark: string; latitude: number; longitude: number;
-  county_name: string | null; subcounty_name?: string | null; ward_name: string | null; label: string; unit_type: string; bedrooms: number; bathrooms: number;
+  county_name: string | null; subcounty_name: string | null; ward_name: string | null; label: string; unit_type: string; bedrooms: number; bathrooms: number;
   rent_amount: string; deposit_amount: string | null; status: string; amenities: string[]; description: string; media: Media[];
 }
 export interface Land {
