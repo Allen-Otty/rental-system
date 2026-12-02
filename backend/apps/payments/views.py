@@ -42,14 +42,24 @@ class PayRentView(_StkView):
     """Legacy platform-shortcode rent STK is intentionally disabled."""
 
     def post(self, request):
-        return self._start(request, TxnPurpose.RENT, request.data.get("invoice"), None, "Rent")
+        try:
+            invoice = RentInvoice.objects.select_related("lease").get(pk=request.data.get("invoice"))
+        except (RentInvoice.DoesNotExist, ValueError, TypeError):
+            raise Http404
+        if invoice.lease.tenant_id != request.user.id:
+            raise Http404
+        return self._start(request, TxnPurpose.RENT, invoice.id, None, "Rent")
 
 
 class PayDepositView(_StkView):
     """Legacy platform-shortcode deposit STK is intentionally disabled."""
 
     def post(self, request):
-        return self._start(request, TxnPurpose.DEPOSIT, request.data.get("lease"), None, "Deposit")
+        try:
+            lease = Lease.objects.get(pk=request.data.get("lease"), tenant=request.user)
+        except (Lease.DoesNotExist, ValueError, TypeError):
+            raise Http404
+        return self._start(request, TxnPurpose.DEPOSIT, lease.id, None, "Deposit")
 
 
 def _minutes_ago(minutes):
