@@ -10,6 +10,7 @@ router.register("repairs", views.MaintenanceViewSet, basename="repair")
 router.register("vendors", views.VendorViewSet, basename="vendor")
 router.register("viewings", views.ViewingViewSet, basename="viewing")
 router.register("applications", views.RentalApplicationViewSet, basename="rental-application")
+router.register("payment-destinations", views.LandlordPaymentDestinationViewSet, basename="payment-destination")
 router.register("rental-bookings", views.RentalBookingViewSet, basename="rental-booking")
 
 urlpatterns = router.urls + [
