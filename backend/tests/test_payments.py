@@ -97,3 +97,38 @@ def _admin():
     from apps.accounts.models import Role
     from tests.conftest import make_user
     return make_user("0711999999", Role.ADMIN)
+
+
+def test_landlord_payment_destination_requires_admin_verification_before_tenant_display(
+    landlord, landlord2, tenant, admin_user, lease_setup
+):
+    response = authed(landlord).post(
+        "/api/v1/payment-destinations/",
+        {
+            "method": "mpesa_till",
+            "label": "Main rent Till",
+            "account_name": "Landlord Business",
+            "account_reference": "1234567",
+            "is_primary": True,
+        },
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+    destination_id = response.data["id"]
+    assert response.data["is_verified"] is False
+    assert authed(landlord2).get("/api/v1/payment-destinations/").data["count"] == 0
+    summary = authed(tenant).get("/api/v1/mpesa/summary/")
+    assert summary.data["payment_destinations"] == []
+    assert summary.data["payment_mode"] == "direct_to_landlord_setup_required"
+
+    assert authed(tenant).post(
+        "/api/v1/payment-destinations/",
+        {"method": "mpesa_till", "label": "Bad", "account_name": "Tenant", "account_reference": "7654321"},
+        format="json",
+    ).status_code == 403
+    verified = authed(admin_user).post(f"/api/v1/payment-destinations/{destination_id}/verify/")
+    assert verified.status_code == 200 and verified.data["is_verified"] is True
+    summary = authed(tenant).get("/api/v1/mpesa/summary/")
+    assert summary.data["payment_mode"] == "direct_to_landlord"
+    assert summary.data["payment_destinations"][0]["account_reference"] == "1234567"
+    assert summary.data["payment_destinations"][0]["account_name"] == "Landlord Business"
