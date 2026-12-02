@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { Icon } from "../components/ui";
-import { Avatar, Hero, LangToggle, Pill, SectionHead, Segmented, ThemeToggle, Toggle, useL } from "../components/kit";
+import { Avatar, Hero, LangToggle, Pill, SectionHead, Segmented, Toggle, useL } from "../components/kit";
 import { homeOf } from "../components/Layout";
 
 const isDemo = () => import.meta.env.VITE_DEMO === "1";
@@ -56,8 +56,8 @@ export function Account() {
             : <p className="muted">{L("Your account has one role. Use a separate account for another role.", "Akaunti yako ina jukumu moja. Tumia akaunti nyingine kwa jukumu lingine.")}</p>}
         </section>
 
-        <section className="card" aria-labelledby="look"><SectionHead id="look" title={L("Language and theme", "Lugha na mwonekano")} />
-          <div className="row between"><LangToggle /><ThemeToggle /></div>
+        <section className="card" aria-labelledby="look"><SectionHead id="look" title={L("Language", "Lugha")} />
+          <LangToggle />
         </section>
 
         <section className="card" aria-labelledby="ntf"><SectionHead id="ntf" title={L("Notifications", "Arifa")} />
