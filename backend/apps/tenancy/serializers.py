@@ -8,7 +8,7 @@ from apps.accounts.phone import normalise_phone
 from apps.properties.models import Unit
 
 from .models import (LandlordSettings, Lease, LeaseStatus, MaintenanceRequest, MaintenanceUpdate, RentInvoice, RentPayment,
-                     RentalApplication, RentalBooking, RentalBookingStatus, Vendor, ViewingRequest)
+                     LandlordPaymentDestination, LandlordPaymentMethod, RentalApplication, RentalBooking, RentalBookingStatus, Vendor, ViewingRequest)
 
 
 class LandlordSettingsSerializer(serializers.ModelSerializer):
@@ -226,3 +226,37 @@ class RentalBookingSerializer(serializers.ModelSerializer):
                   "confirmed_at", "created_at", "updated_at"]
         read_only_fields = ["id", "application", "unit", "tenant", "landlord", "agreed_rent", "deposit_amount",
                             "expires_at", "status", "confirmed_at", "created_at", "updated_at"]
+
+
+
+class LandlordPaymentDestinationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LandlordPaymentDestination
+        fields = ["id", "method", "label", "account_name", "account_reference", "paybill_account",
+                  "bank_name", "phone_number", "instructions", "is_primary", "is_active",
+                  "is_verified", "verified_at", "created_at", "updated_at"]
+        read_only_fields = ["id", "is_verified", "verified_at", "created_at", "updated_at"]
+
+    def validate_account_reference(self, value):
+        value = value.strip().replace(" ", "")
+        if not value or len(value) > 64:
+            raise serializers.ValidationError("Enter a valid Till, Paybill or bank account reference.")
+        return value
+
+    def validate_phone_number(self, value):
+        if not value:
+            return value
+        try:
+            return normalise_phone(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages)
+
+    def validate(self, attrs):
+        method = attrs.get("method", getattr(self.instance, "method", None))
+        bank_name = attrs.get("bank_name", getattr(self.instance, "bank_name", ""))
+        paybill_account = attrs.get("paybill_account", getattr(self.instance, "paybill_account", ""))
+        if method == LandlordPaymentMethod.BANK and not bank_name:
+            raise serializers.ValidationError({"bank_name": "Enter the bank name for a bank destination."})
+        if method == LandlordPaymentMethod.MPESA_PAYBILL and not paybill_account:
+            raise serializers.ValidationError({"paybill_account": "Enter the account reference tenants should use."})
+        return attrs
