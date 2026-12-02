@@ -71,10 +71,7 @@ sub-county until a verified source is imported.
 
 ## Not built yet (next milestones)
 
-Bookings (viewings, applications, reservations, tenancies) with the status workflow, commissions
-(percent of first month's rent, per-landlord override already stored on the user), notification delivery
-(WhatsApp, push, email, SMS, Telegram) with duplicate-event protection, WhatsApp bot, and pointing the
-frontend at this API.
+Rental applications, explicit reservations, notice/inspection exit workflow, landlord-owned payment destinations and payment-confirmation/reconciliation records, separate landlord commission invoices, notification delivery (WhatsApp, push, email, SMS, Telegram) with duplicate-event protection, WhatsApp bot, and completing the production frontend integration.
 
 ## Call center (`apps/callcenter`)
 
@@ -98,11 +95,11 @@ Privacy: the screen pop shows only name, role, active leases and overdue balance
 Everything below runs in **mock mode by default**: `MPESA_BACKEND=mock` and `PAYOUT_BACKEND=mock` move no real money.
 The live Daraja code (STK push already existed; B2C payouts are new) has not been run against Safaricom. Try the sandbox first.
 
-**Rates** (server-side, change before launch): `PLATFORM_FEE_PERCENT=3` on rent and released deposits, `SERVICE_FEE_PERCENT=10` on the price of a service order (tips go to the pro in full).
+**Rates**: the service-order fee is configured by `SERVICE_FEE_PERCENT` (default 0 in the current settings; confirm before launch). Rent/deposit commission is not collected from the tenant or deducted from rent. It will be invoiced separately to the landlord after direct-to-landlord payment recording is implemented.
 
 | Area | Endpoints |
 |---|---|
-| Pay rent / deposit | `POST payments/rent/ {invoice, amount?, phone?}`, `POST payments/deposit/ {lease}`, poll `GET payments/transactions/<id>/`. Safaricom posts to the existing `payments/mpesa/callback/<secret>/`. |
+| Rent / deposit | Legacy platform-shortcode STK endpoints return HTTP 409 (`DIRECT_LANDLORD_PAYMENT_REQUIRED`). They are intentionally blocked. Tenant summary does not expose the platform shortcode. Direct landlord destinations, proof/reconciliation and commission invoicing remain to be implemented. |
 | Tenant hub | `GET mpesa/summary/` |
 | Wallet and payouts | `GET wallet/`, `POST wallet/payouts/ {amount}`; staff: `GET admin/payouts/`, `POST admin/payouts/run/`; B2C results: `payments/mpesa/b2c/<secret>/result/` |
 | Deposits | `POST deposits/<lease>/settle/ {outcome}` (landlord: refund, tenant: release), `POST deposits/<lease>/dispute/` |
@@ -111,7 +108,7 @@ The live Daraja code (STK push already existed; B2C payouts are new) has not bee
 | Lease signing | `POST agreements/ {lease}` (landlord), `GET agreements/<id>/`, `POST agreements/<id>/sign/ {password}` (landlord first, then tenant) |
 | Admin | `GET admin/dashboard/`, `GET admin/disputes/`, `POST admin/disputes/<id>/resolve/ {outcome, payee_amount?}`, `POST admin/providers/<id>/approve|reject/`, existing `admin/verifications/` |
 
-**Escrow.** Deposits and service-order payments go to an escrow wallet and are released, refunded or split exactly once. A dispute freezes the money until staff decide.
+**Escrow.** The legacy escrow implementation remains in the codebase, but new tenant rent/deposit collection through the platform is blocked. Do not enable platform-held rent/deposits or service escrow in production until the applicable legal and regulatory route has been reviewed and approved. Existing service-order escrow paths remain mock-mode only unless separately approved.
 
 **Minute jobs.** `python manage.py run_order_jobs`, or `POST ops/run-jobs/<JOBS_SECRET>/` from a free scheduler such as cron-job.org. It expires unanswered offers, offers the job to the next pros, cancels and refunds orders nobody took after 10 minutes, and auto-releases delivered orders after 24 hours.
 
