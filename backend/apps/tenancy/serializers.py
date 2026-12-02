@@ -8,7 +8,7 @@ from apps.accounts.phone import normalise_phone
 from apps.properties.models import Unit
 
 from .models import (LandlordSettings, Lease, LeaseStatus, MaintenanceRequest, MaintenanceUpdate, RentInvoice, RentPayment,
-                     Vendor, ViewingRequest)
+                     RentalApplication, RentalBooking, RentalBookingStatus, Vendor, ViewingRequest)
 
 
 class LandlordSettingsSerializer(serializers.ModelSerializer):
@@ -69,13 +69,23 @@ class LeaseSerializer(serializers.ModelSerializer):
             cfg = LandlordSettings.objects.filter(landlord=unit.property.landlord).first()
             if not (cfg and cfg.collect_tenant_id_number):
                 raise serializers.ValidationError({"id_number": "This landlord's settings do not collect ID numbers."})
+        booking = RentalBooking.objects.filter(
+            unit=unit, status__in=[RentalBookingStatus.RESERVED, RentalBookingStatus.CONFIRMED]
+        ).select_related("tenant").first()
+        if booking:
+            if booking.status != RentalBookingStatus.CONFIRMED:
+                raise serializers.ValidationError({"unit": "The tenant must confirm the reservation before a lease can be created."})
+            if normalise_phone(get("tenant_phone")) != booking.tenant.phone:
+                raise serializers.ValidationError({"tenant_phone": "This unit is reserved for a different applicant."})
         return attrs
 
     def create(self, validated):
-        # Link the lease to a tenant account when someone already signed up with this phone.
         tenant = User.objects.filter(phone=validated["tenant_phone"], role=Role.TENANT).first()
         lease = Lease.objects.create(tenant=tenant, created_by=self.context["request"].user, status=LeaseStatus.ACTIVE, **validated)
         lease.sync_unit_status()
+        RentalBooking.objects.filter(
+            unit=lease.unit, tenant=tenant, status=RentalBookingStatus.CONFIRMED
+        ).update(status=RentalBookingStatus.CONVERTED)
         return lease
 
 
@@ -172,3 +182,47 @@ class ViewingSerializer(serializers.ModelSerializer):
         # The landlord side needs the number to call; the requester sees their own.
         u = self.context["request"].user
         return obj.requester.phone if (u == obj.requester or Unit.objects.managed_by(u).filter(pk=obj.unit_id).exists()) else None
+
+
+class RentalApplicationSerializer(serializers.ModelSerializer):
+    unit_label = serializers.CharField(source="unit.label", read_only=True)
+    property_name = serializers.CharField(source="unit.property.name", read_only=True)
+    applicant_name = serializers.CharField(source="applicant.full_name", read_only=True)
+    applicant_phone = serializers.SerializerMethodField()
+    booking_id = serializers.IntegerField(source="booking.id", read_only=True, allow_null=True)
+
+    class Meta:
+        model = RentalApplication
+        fields = ["id", "unit", "unit_label", "property_name", "applicant", "applicant_name", "applicant_phone",
+                  "message", "employment_status", "monthly_income", "occupants", "move_in_date", "terms_accepted",
+                  "status", "landlord_note", "reviewed_at", "booking_id", "created_at", "updated_at"]
+        read_only_fields = ["id", "applicant", "status", "landlord_note", "reviewed_at", "booking_id",
+                            "created_at", "updated_at"]
+
+    def get_applicant_phone(self, obj):
+        return obj.applicant.phone
+
+    def validate_move_in_date(self, value):
+        if value < date.today():
+            raise serializers.ValidationError("Move-in date cannot be in the past.")
+        return value
+
+    def validate(self, attrs):
+        if self.instance is None and not attrs.get("terms_accepted"):
+            raise serializers.ValidationError({"terms_accepted": "You must accept the application terms."})
+        return attrs
+
+
+class RentalBookingSerializer(serializers.ModelSerializer):
+    unit_label = serializers.CharField(source="unit.label", read_only=True)
+    property_name = serializers.CharField(source="unit.property.name", read_only=True)
+    tenant_name = serializers.CharField(source="tenant.full_name", read_only=True)
+    landlord_name = serializers.CharField(source="landlord.full_name", read_only=True)
+
+    class Meta:
+        model = RentalBooking
+        fields = ["id", "application", "unit", "unit_label", "property_name", "tenant", "tenant_name",
+                  "landlord", "landlord_name", "agreed_rent", "deposit_amount", "expires_at", "status",
+                  "confirmed_at", "created_at", "updated_at"]
+        read_only_fields = ["id", "application", "unit", "tenant", "landlord", "agreed_rent", "deposit_amount",
+                            "expires_at", "status", "confirmed_at", "created_at", "updated_at"]
