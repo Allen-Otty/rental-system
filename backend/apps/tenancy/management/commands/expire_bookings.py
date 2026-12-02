@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from apps.properties.models import Unit, UnitStatus
 from apps.tenancy.models import (
-    Lease, LeaseStatus, RentalApplicationStatus, RentalBooking, RentalBookingStatus,
+    Lease, LeaseStatus, RentalApplication, RentalApplicationStatus, RentalBooking, RentalBookingStatus,
 )
 
 
@@ -21,10 +21,9 @@ class Command(BaseCommand):
             for booking in bookings:
                 booking.status = RentalBookingStatus.EXPIRED
                 booking.save(update_fields=["status", "updated_at"])
-                RentalBooking.objects.filter(pk=booking.pk).values("application_id")
-                RentalBooking.objects.filter(pk=booking.pk).first().application.__class__.objects.filter(
-                    pk=booking.application_id
-                ).update(status=RentalApplicationStatus.REJECTED)
+                RentalApplication.objects.filter(pk=booking.application_id).update(
+                    status=RentalApplicationStatus.REJECTED
+                )
                 active_lease = Lease.objects.filter(unit=booking.unit, status=LeaseStatus.ACTIVE).exists()
                 active_booking = RentalBooking.objects.filter(
                     unit=booking.unit,
