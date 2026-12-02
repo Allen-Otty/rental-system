@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.db.models import Q
@@ -387,11 +387,13 @@ class RentalBookingViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, vie
         if booking.status != RentalBookingStatus.RESERVED:
             raise ValidationError({"status": "This reservation is not awaiting tenant confirmation."})
         if booking.expires_at <= timezone.now():
-            self._release(booking, RentalBookingStatus.EXPIRED)
+            self._release(booking, RentalBookingStatus.EXPIRED,
+                          application_status=RentalApplicationStatus.REJECTED)
             raise ValidationError({"status": "This reservation has expired."}, code="conflict")
         booking.status = RentalBookingStatus.CONFIRMED
         booking.confirmed_at = timezone.now()
-        booking.save(update_fields=["status", "confirmed_at", "updated_at"])
+        booking.expires_at = timezone.now() + timedelta(hours=48)
+        booking.save(update_fields=["status", "confirmed_at", "expires_at", "updated_at"])
         log_action(request.user, "rental_booking.confirmed", booking)
         return Response(self.get_serializer(booking).data)
 
@@ -406,6 +408,7 @@ class RentalBookingViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, vie
             raise ValidationError({"status": "This reservation is already closed."})
         target = RentalApplicationStatus.WITHDRAWN if is_tenant else RentalApplicationStatus.REJECTED
         self._release(booking, RentalBookingStatus.CANCELLED, application_status=target)
+        booking.refresh_from_db()
         log_action(request.user, "rental_booking.cancelled", booking)
         return Response(self.get_serializer(booking).data)
 
