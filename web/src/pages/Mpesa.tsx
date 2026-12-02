@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
 import { api, type Page } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dateShort, kes } from "../lib/format";
@@ -10,7 +9,7 @@ import { Hero, Pill, SectionHead, Tile, useL, useNotice } from "../components/ki
 import { ProWallet } from "./Pro";
 
 const isDemo = () => import.meta.env.VITE_DEMO === "1";
-interface Summary { unit: string; due_in_days: number | null; due_day: string | number; total: string; items: [string, string][]; invoices?: { id: number }[]; paybill: string; account: string; early_bird?: string; caretaker?: { name: string; office: string } | null; history: { title: string; ref: string; amount: string; note: string; date: string }[] }
+interface Summary { unit: string; due_in_days: number | null; due_day: string | number; total: string; items: [string, string][]; invoices?: { id: number }[]; payment_mode?: string; payment_instructions?: string | null; early_bird?: string; caretaker?: { name: string; office: string } | null; history: { title: string; ref: string; amount: string; note: string; date: string }[] }
 
 export default function Mpesa() {
   const { user } = useAuth();
