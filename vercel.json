@@ -1,1 +1,1 @@
-{"rewrites":[{"source":"/rental-system/:path*","destination":"/:path*"},{"source":"/rental-system","destination":"/"}]}
+{"rewrites":[{"source":"/rental-system","destination":"/"},{"source":"/rental-system/","destination":"/"},{"source":"/rental-system/:path*","destination":"/:path*"}]}
