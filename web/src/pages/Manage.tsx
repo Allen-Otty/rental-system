@@ -22,6 +22,7 @@ export function Overview() {
   const qc = useQueryClient();
   const d = useQuery({ queryKey: ["dash"], queryFn: () => api<Dashboard>("/dashboard/landlord/") });
   const mine = useQuery({ queryKey: ["my-units"], queryFn: () => api<Page<Unit>>("/units/", { query: { scope: "mine" } }) });
+  const n = useNotice();
   const queue = useQuery({ queryKey: ["queue"], queryFn: () => api<Queue>("/landlord/queue/"), retry: false });
   const applications = useQuery({
     queryKey: ["rental-applications"],
@@ -41,7 +42,6 @@ export function Overview() {
   const reps = useQuery({ queryKey: ["repairs"], queryFn: () => api<Page<Repair>>("/repairs/") });
   const remind = useMutation({ mutationFn: () => api<{ sent: number }>("/invoices/remind-overdue/", { method: "POST" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["dash"] }) });
   const gen = useMutation({ mutationFn: () => api<{ created: number }>("/invoices/generate/", { method: "POST", body: {} }), onSuccess: () => qc.invalidateQueries() });
-  const n = useNotice();
   const units = mine.data?.results ?? [];
   const byProp = Object.entries(units.reduce<Record<string, { occ: number; all: number }>>((a, u) => { const k = u.property_name; a[k] ??= { occ: 0, all: 0 }; a[k].all += 1; if (u.status === "occupied") a[k].occ += 1; return a; }, {}));
   const open = (reps.data?.results ?? []).filter((r) => r.status !== "done" && r.status !== "closed");
