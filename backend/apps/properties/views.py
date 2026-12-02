@@ -53,7 +53,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = Property.objects.select_related("county", "constituency", "ward")
+        qs = Property.objects.select_related("county", "subcounty", "constituency", "ward")
         if u.is_authenticated and u.is_platform_staff:
             return qs
         if u.is_authenticated and u.role == Role.LANDLORD:
