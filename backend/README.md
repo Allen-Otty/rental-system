@@ -44,6 +44,7 @@ sub-county until a verified source is imported.
 | Counts for the map | `GET geo/counts/?level=county\|constituency\|ward&county=\|constituency=` returns available-unit counts only, no listings or geometry |
 | Search | `GET units/nearby/?lat=&lng=&radius_km=`, `units/in-area/?ward=\|constituency=\|county=\|polygon=<GeoJSON>\|bbox=`, `units/markers/?bbox=` (one pin per property), plus filters `min_rent max_rent bedrooms min_bedrooms unit_type=a,b property_type q` |
 | Listings | `properties/`, `units/` (CRUD, scoped by role), `units/{id}/media/` (metadata), `media/cloudinary-signature/` |
+| Landlord payment destinations | Landlords: `GET/POST/PATCH/DELETE payment-destinations/`; admin: `POST payment-destinations/{id}/verify/`. Tenants with an active lease see only verified destinations in `mpesa/summary/`. Rent/deposit payments are still made directly to the landlord; Makao does not initiate or hold them. |
 | Applications and bookings | Tenants: `GET/POST applications/`, `POST applications/{id}/withdraw/`; landlords/agents: `GET applications/`, `POST applications/{id}/review/` (`under_review`, `approved`, `rejected`). Approval creates a 48-hour reservation. Tenants: `GET rental-bookings/`, `POST rental-bookings/{id}/confirm/` or `cancel/`; managers can cancel. Run `python manage.py expire_bookings` on a scheduler to release expired reservations. A confirmed reservation has a further 48-hour lease-completion window. |
 | Agents | `properties/{id}/agents/` (owner invites), `agent-invites/mine/`, `agent-invites/{token}/accept/` |
 | Saved areas | `saved-searches/` (radius, area or drawn polygon; alert channels need explicit consent) |
@@ -72,7 +73,7 @@ sub-county until a verified source is imported.
 
 ## Not built yet (next milestones)
 
-Application document uploads, landlord-owned payment destinations and trusted payment-confirmation/reconciliation records, separate landlord commission invoices, notification delivery (WhatsApp, push, email, SMS, Telegram) with duplicate-event protection, WhatsApp bot, tenancy notice/inspection exit workflow, and production deployment hardening.
+Application document uploads, trusted payment-confirmation/reconciliation records, separate landlord commission invoices, notification delivery (WhatsApp, push, email, SMS, Telegram) with duplicate-event protection, WhatsApp bot, tenancy notice/inspection exit workflow, and production deployment hardening.
 
 ## Call center (`apps/callcenter`)
 
