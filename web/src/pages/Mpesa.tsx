@@ -9,7 +9,8 @@ import { Hero, Pill, SectionHead, Tile, useL, useNotice } from "../components/ki
 import { ProWallet } from "./Pro";
 
 const isDemo = () => import.meta.env.VITE_DEMO === "1";
-interface Summary { unit: string; due_in_days: number | null; due_day: string | number; total: string; items: [string, string][]; invoices?: { id: number }[]; payment_mode?: string; payment_instructions?: string | null; early_bird?: string; caretaker?: { name: string; office: string } | null; history: { title: string; ref: string; amount: string; note: string; date: string }[] }
+interface PaymentDestination { id: number; method: "mpesa_till" | "mpesa_paybill" | "bank"; label: string; account_name: string; account_reference: string; paybill_account: string; bank_name: string; phone_number: string; instructions: string; is_primary: boolean; }
+interface Summary { payment_destinations?: PaymentDestination[]; unit: string; due_in_days: number | null; due_day: string | number; total: string; items: [string, string][]; invoices?: { id: number }[]; payment_mode?: string; payment_instructions?: string | null; early_bird?: string; caretaker?: { name: string; office: string } | null; history: { title: string; ref: string; amount: string; note: string; date: string }[] }
 
 export default function Mpesa() {
   const { user } = useAuth();
@@ -49,13 +50,22 @@ function TenantMpesa() {
               <Icon name="wallet" />{L("Demo M-Pesa prompt", "Jaribu ombi la M-Pesa")}
             </button>
           ) : (
-            <div className="notice" role="status" style={{ marginTop: 14 }}>
+            {sum.data?.payment_destinations?.length ? <div className="stack" style={{ marginTop: 14 }}>
+              <p className="small">{L("Verified landlord payment destinations. Pay directly to the landlord and keep your M-Pesa or bank receipt.", "Njia za malipo za mwenye nyumba zilizothibitishwa. Lipa moja kwa moja na uhifadhi risiti ya M-Pesa au benki.")}</p>
+              {sum.data.payment_destinations.map((destination) => <div key={destination.id} className="card stack" style={{ ["--gap" as string]: "6px" }}>
+                <div className="row between"><strong>{destination.label}</strong>{destination.is_primary && <Pill tone="mint">{L("Primary", "Kuu")}</Pill>}</div>
+                <p className="small muted">{destination.account_name}</p>
+                {destination.method === "mpesa_till" ? <p><strong>{L("Till number", "Nambari ya Till")}: {destination.account_reference}</strong></p> : destination.method === "mpesa_paybill" ? <><p><strong>{L("Paybill", "Paybill")}: {destination.account_reference}</strong></p><p><strong>{L("Account", "Akaunti")}: {destination.paybill_account}</strong></p></> : <><p><strong>{destination.bank_name}</strong></p><p><strong>{L("Account number", "Nambari ya akaunti")}: {destination.account_reference}</strong></p></>}
+                {destination.phone_number && <p className="small">{destination.phone_number}</p>}
+                {destination.instructions && <p className="small muted">{destination.instructions}</p>}
+              </div>)}
+            </div> : <div className="notice" role="status" style={{ marginTop: 14 }}>
               <Icon name="info" />
               <span>{L(
-                "Pay rent and deposits directly to your landlord. In-app payment instructions are being set up; contact your landlord to confirm their official Till, Paybill or bank details before paying.",
-                "Lipa kodi na amana moja kwa moja kwa mwenye nyumba. Maelekezo ya malipo ndani ya programu yanaandaliwa; wasiliana na mwenye nyumba kuthibitisha Till, Paybill au akaunti rasmi kabla ya kulipa."
+                "Rent and deposits are paid directly to your landlord. Verified payment details have not been added yet; contact your landlord to confirm their official Till, Paybill or bank details before paying.",
+                "Kodi na amana hulipwa moja kwa moja kwa mwenye nyumba. Maelezo ya malipo yaliyothibitishwa bado hayajawekwa; wasiliana na mwenye nyumba kuthibitisha Till, Paybill au akaunti rasmi kabla ya kulipa."
               )}</span>
-            </div>
+            </div>}
           )}
         </Hero>
         {n.node}
