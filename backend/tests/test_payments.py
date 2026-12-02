@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from rest_framework.test import APIClient
 
 from apps.payments import b2c, services
 from apps.payments.models import MpesaTransaction, Payout, Wallet
@@ -32,6 +33,20 @@ def lease_setup(landlord, tenant, make_property, make_unit):
         due_date=date.today() + timedelta(days=3)
     )
     return lease_id, invoice
+
+
+def callback(checkout_id, code=0, amount=None, receipt="QK1234567"):
+    payload = {"CheckoutRequestID": checkout_id, "ResultCode": code, "ResultDesc": "ok"}
+    if code == 0:
+        payload["CallbackMetadata"] = {"Item": [
+            {"Name": "Amount", "Value": amount},
+            {"Name": "MpesaReceiptNumber", "Value": receipt},
+        ]}
+    return APIClient().post(
+        f"/api/v1/payments/mpesa/callback/{SECRET}/",
+        {"Body": {"stkCallback": payload}},
+        format="json",
+    )
 
 
 def test_rent_and_deposit_stk_are_disabled_until_direct_landlord_payments_exist(tenant, landlord2, lease_setup):
