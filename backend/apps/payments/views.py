@@ -11,7 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsPlatformStaff
-from apps.tenancy.models import Lease, LeaseStatus, RentInvoice, RentPayment
+from apps.tenancy.models import LandlordPaymentDestination, Lease, LeaseStatus, RentInvoice, RentPayment
 from apps.tenant_requests.mpesa import MpesaError
 
 from . import services
@@ -115,6 +115,14 @@ class TenantSummaryView(APIView):
         today = date.today()
         next_due = min((invoice.due_date for invoice in open_invoices), default=None)
         history = RentPayment.objects.filter(invoice__lease=lease).order_by("-paid_on", "-id")[:10]
+        destinations = list(
+            LandlordPaymentDestination.objects.filter(
+                landlord=lease.unit.property.landlord, is_active=True, is_verified=True
+            ).order_by("-is_primary", "label").values(
+                "id", "method", "label", "account_name", "account_reference", "paybill_account",
+                "bank_name", "phone_number", "instructions", "is_primary"
+            )
+        )
         return Response({
             "unit": f"{lease.unit.property.name}, {lease.unit.label}",
             "due_in_days": (next_due - today).days if next_due else None,
@@ -123,8 +131,9 @@ class TenantSummaryView(APIView):
             "invoices": [{"id": invoice.id, "period": invoice.period, "balance": str(invoice.balance()),
                           "due_date": invoice.due_date} for invoice in open_invoices],
             "items": [[f"Rent {invoice.period:%b %Y}", str(invoice.balance())] for invoice in open_invoices],
-            "payment_mode": "direct_to_landlord_setup_required",
-            "payment_instructions": None,
+            "payment_mode": "direct_to_landlord" if destinations else "direct_to_landlord_setup_required",
+            "payment_instructions": "Pay the landlord directly using one of the verified destinations below." if destinations else None,
+            "payment_destinations": destinations,
             "paybill": None,
             "account": None,
             "lease": lease.id,
