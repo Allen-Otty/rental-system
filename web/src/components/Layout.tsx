@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { useI18n } from "../lib/i18n";
 import { Icon } from "./ui";
-import { Avatar, LangToggle, ThemeToggle, useL } from "./kit";
+import { Avatar, LangToggle, useL } from "./kit";
 
 export const homeOf = (role?: string) => (role === "landlord" || role === "agent" ? "/manage" : role === "provider" ? "/pro" : role === "admin" || role === "staff" ? "/admin" : role === "tenant" ? "/my" : "/");
 
@@ -39,7 +39,7 @@ export default function Layout() {
               <Link to="/chat" className="icon-btn bar-btn" aria-label={L("Messages", "Ujumbe")}><Icon name="bell" size={20} /><i className="dot" aria-hidden="true" /></Link>
               <Link to="/account" className="avatar-link" aria-label={L("Account", "Akaunti")}><Avatar name={user.full_name} size={40} /></Link>
             </> : <>
-              <LangToggle /><ThemeToggle />
+              <LangToggle />
               <Link className="btn btn-ghost btn-sm hide-sm" to="/login">{t("nav.signin")}</Link><Link className="btn btn-sm btn-mango" to="/signup">{t("nav.signup")}</Link>
             </>}
           </div>
