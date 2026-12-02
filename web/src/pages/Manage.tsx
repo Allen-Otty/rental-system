@@ -98,6 +98,47 @@ export function Overview() {
   );
 }
 
+
+interface PaymentDestinationItem { id: number; method: string; label: string; account_name: string; account_reference: string; paybill_account: string; bank_name: string; phone_number: string; instructions: string; is_primary: boolean; is_active: boolean; is_verified: boolean; }
+function PaymentDestinations() {
+  const L = useL();
+  const qc = useQueryClient();
+  const [form, setForm] = useState({ method: "mpesa_till", label: "", account_name: "", account_reference: "", paybill_account: "", bank_name: "", phone_number: "", instructions: "", is_primary: true });
+  const list = useQuery({ queryKey: ["payment-destinations"], queryFn: () => api<Page<PaymentDestinationItem>>("/payment-destinations/") });
+  const create = useMutation({
+    mutationFn: () => api("/payment-destinations/", { method: "POST", body: form }),
+    onSuccess: () => { setForm({ ...form, label: "", account_reference: "", paybill_account: "", bank_name: "", phone_number: "", instructions: "" }); qc.invalidateQueries({ queryKey: ["payment-destinations"] }); },
+  });
+  const deactivate = useMutation({
+    mutationFn: (id: number) => api("/payment-destinations/" + id + "/", { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["payment-destinations"] }),
+  });
+  const err = create.error instanceof ApiError ? create.error : undefined;
+  const on = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
+  return <section className="card stack" aria-labelledby="payment-destinations">
+    <div><h2 id="payment-destinations" className="h3">{L("Your rent payment details", "Maelezo yako ya malipo ya kodi")}</h2><p className="muted small">{L("Add your own Till, Paybill or bank account. Tenants only see destinations after an administrator verifies them.", "Ongeza Till, Paybill au akaunti yako ya benki. Wapangaji wataona maelezo baada ya msimamizi kuyathibitisha.")}</p></div>
+    {list.data?.results.filter((d) => d.is_active).map((d) => <div key={d.id} className="row between wrapx">
+      <div className="grow"><strong>{d.label}</strong><p className="small muted">{d.method.replace("_", " ")} · {d.account_name} · {d.account_reference}</p></div>
+      <Pill tone={d.is_verified ? "mint" : "mango"}>{d.is_verified ? L("Verified", "Imethibitishwa") : L("Awaiting verification", "Inasubiri uthibitisho")}</Pill>
+      <button type="button" className="btn btn-ghost btn-sm" disabled={deactivate.isPending} onClick={() => deactivate.mutate(d.id)}>{L("Deactivate", "Zima")}</button>
+    </div>)}
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); create.mutate(); }} noValidate>
+      <SelectField label={L("Payment method", "Njia ya malipo")} value={form.method} onChange={on("method")}>
+        <option value="mpesa_till">M-Pesa Till</option><option value="mpesa_paybill">M-Pesa Paybill</option><option value="bank">Bank transfer</option>
+      </SelectField>
+      <div className="two"><TextField label={L("Label", "Jina la njia")} required value={form.label} onChange={on("label")} error={err?.fields.label} /><TextField label={L("Account name", "Jina la akaunti")} required value={form.account_name} onChange={on("account_name")} error={err?.fields.account_name} /></div>
+      <TextField label={form.method === "mpesa_till" ? L("Till number", "Nambari ya Till") : form.method === "mpesa_paybill" ? L("Paybill number", "Nambari ya Paybill") : L("Bank account number", "Nambari ya akaunti ya benki")} required value={form.account_reference} onChange={on("account_reference")} error={err?.fields.account_reference} />
+      {form.method === "mpesa_paybill" && <TextField label={L("Paybill account/reference", "Akaunti/rejea ya Paybill")} required value={form.paybill_account} onChange={on("paybill_account")} error={err?.fields.paybill_account} />}
+      {form.method === "bank" && <TextField label={L("Bank name", "Jina la benki")} required value={form.bank_name} onChange={on("bank_name")} error={err?.fields.bank_name} />}
+      <TextField label={L("Contact phone (optional)", "Simu ya mawasiliano (si lazima)")} type="tel" value={form.phone_number} onChange={on("phone_number")} error={err?.fields.phone_number} />
+      <TextField label={L("Payment instructions (optional)", "Maelekezo ya malipo (si lazima)")} value={form.instructions} onChange={on("instructions")} error={err?.fields.instructions} />
+      <label className="row small"><input type="checkbox" checked={form.is_primary} onChange={(e) => setForm({ ...form, is_primary: e.target.checked })} />{L("Make this my primary payment destination", "Weka hii kama njia yangu kuu ya malipo")}</label>
+      {err && <FormError message={err.message} />}
+      <button className="btn btn-sm" type="submit" disabled={create.isPending || !form.label || !form.account_name || !form.account_reference}>{L("Save payment details", "Hifadhi maelezo ya malipo")}</button>
+    </form>
+  </section>;
+}
+
 export function Rent() {
   const { t, lang } = useI18n();
   const qc = useQueryClient();
@@ -108,7 +149,7 @@ export function Rent() {
   const err = pay.error instanceof ApiError ? pay.error : undefined;
   const submit = (id: number) => (e: FormEvent) => { e.preventDefault(); pay.mutate(id); };
   return (
-    <div className="wrap page"><h1 className="page-title">{t("mg.invoices")}</h1>
+    <div className="wrap page stack"><h1 className="page-title">{t("mg.invoices")}</h1><PaymentDestinations />
       <Async q={inv} skeleton={<ListSkeleton card={false} n={5} />} isEmpty={(d) => d.results.length === 0}>{(d) => (
         <ul className="stack" style={{ listStyle: "none", padding: 0, marginTop: 20 }}>{d.results.map((i) => (
           <li key={i.id} className="card">
