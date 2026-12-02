@@ -72,7 +72,7 @@ sub-county until a verified source is imported.
 
 ## Not built yet (next milestones)
 
-Rental applications, explicit reservations, notice/inspection exit workflow, landlord-owned payment destinations and payment-confirmation/reconciliation records, separate landlord commission invoices, notification delivery (WhatsApp, push, email, SMS, Telegram) with duplicate-event protection, WhatsApp bot, and completing the production frontend integration.
+Application document uploads, landlord-owned payment destinations and trusted payment-confirmation/reconciliation records, separate landlord commission invoices, notification delivery (WhatsApp, push, email, SMS, Telegram) with duplicate-event protection, WhatsApp bot, tenancy notice/inspection exit workflow, and production deployment hardening.
 
 ## Call center (`apps/callcenter`)
 
