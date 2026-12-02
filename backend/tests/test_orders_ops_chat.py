@@ -129,26 +129,25 @@ def test_dispute_freezes_the_money_and_staff_split_it(tenant, admin_user):
     assert authed(admin_user).post(f"/api/v1/admin/disputes/{did}/resolve/", {"outcome": "refund"}, format="json").status_code == 400
 
 
-def test_deposit_refund_by_landlord_and_agree_to_release_by_tenant(landlord, tenant, make_property, make_unit):
+def test_tenancy_deposit_is_not_collected_or_held_by_the_platform(landlord, tenant, make_property, make_unit):
     unit = make_unit(make_property(landlord), label="4C", rent=24000)
-    lid = make_lease(landlord, unit)
-    t = MpesaTransaction.objects.get(pk=authed(tenant).post("/api/v1/payments/deposit/", {"lease": lid}, format="json").data["id"])
-    callback(t.checkout_request_id, amount=24000)
-    assert authed(tenant).post(f"/api/v1/deposits/{lid}/settle/", {"outcome": "refund"}, format="json").status_code == 400  # not the tenant's call
-    assert authed(landlord).post(f"/api/v1/deposits/{lid}/settle/", {"outcome": "refund"}, format="json").status_code == 200
-    assert Wallet.for_user(tenant).balance == 24000
+    lease_id = make_lease(landlord, unit)
+    response = authed(tenant).post("/api/v1/payments/deposit/", {"lease": lease_id}, format="json")
+    assert response.status_code == 409
+    assert response.data["code"] == "DIRECT_LANDLORD_PAYMENT_REQUIRED"
+    assert not MpesaTransaction.objects.filter(purpose="deposit").exists()
+    assert Wallet.objects.count() == 0
 
 
-def test_deposit_dispute_is_resolved_by_staff(landlord, tenant, admin_user, make_property, make_unit):
+def test_deposit_escrow_cannot_be_opened_through_the_legacy_platform_payment_flow(
+    landlord, tenant, admin_user, make_property, make_unit
+):
     unit = make_unit(make_property(landlord), label="4C", rent=24000)
-    lid = make_lease(landlord, unit)
-    t = MpesaTransaction.objects.get(pk=authed(tenant).post("/api/v1/payments/deposit/", {"lease": lid}, format="json").data["id"])
-    callback(t.checkout_request_id, amount=24000)
-    r = authed(landlord).post(f"/api/v1/deposits/{lid}/dispute/", {"claim": "Damaged meter"}, format="json")
-    assert r.status_code == 201
-    assert authed(landlord).post(f"/api/v1/deposits/{lid}/settle/", {"outcome": "refund"}, format="json").status_code == 400  # frozen
-    assert authed(admin_user).post(f"/api/v1/admin/disputes/{r.data['id']}/resolve/", {"outcome": "split", "payee_amount": 4500}, format="json").status_code == 200
-    assert Wallet.for_user(tenant).balance == 19500
+    lease_id = make_lease(landlord, unit)
+    response = authed(tenant).post("/api/v1/payments/deposit/", {"lease": lease_id}, format="json")
+    assert response.status_code == 409
+    assert not EscrowHold.objects.filter(kind="deposit", ref_id=lease_id).exists()
+    assert Wallet.objects.count() == 0
 
 
 def test_chat_between_tenant_and_landlord_and_privacy(landlord, landlord2, tenant, make_property, make_unit):
