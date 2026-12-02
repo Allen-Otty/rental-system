@@ -37,7 +37,7 @@ function TenantMpesa() {
   return (
     <div className="wrap page app">
       <p className="small muted">{L("Tenancy payments", "Malipo ya upangaji")}</p>
-      <h1 className="page-title">Rent &amp; Payments</h1>
+      <h1 className="page-title">M-Pesa Hub</h1>
       <div className="stack">
         <Hero aria-label={L("Outstanding balance", "Salio linalodaiwa")}>
           <div className="row between wrapx"><p className="small">{sum.data?.unit ?? L("Your home", "Nyumba yako")}</p>{sum.data && sum.data.due_in_days !== null && <Pill tone="mango" icon="clock">{L(`Due in ${sum.data.due_in_days} days (${sum.data.due_day})`, `Siku ${sum.data.due_in_days} zimebaki (${sum.data.due_day})`)}</Pill>}</div>
