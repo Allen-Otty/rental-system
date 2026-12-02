@@ -9,7 +9,7 @@ Status key: done, partial, open, blocked.
 | 3 | Auth, roles, user management and privacy | mostly done; admin user management, consent ledger, export and deletion workflows open |
 | 4 | Property management and locations | partial: verified Vihiga/Kisumu ward boundaries and SubCounty level open |
 | 5 | Discovery and tenant workflows | partial: favourites, comparison and robust filters open |
-| 6 | Viewings, applications, booking, tenancy and exit | partial: viewings and leases exist; applications, explicit reservation/booking, notice and inspection workflow open |
+| 6 | Viewings, applications, booking, tenancy and exit | partial: viewings, application submission/review, 48-hour reservations and lease conversion implemented; application documents, reminders, notice and inspection workflow open |
 | 7 | M-Pesa and finance | **blocked for live rent/deposit**: current platform-wallet flow conflicts with the resolved direct-to-landlord model. Replace it before enabling live payments; credentials alone do not unblock this |
 | 8 | Chat, notifications and service providers | partial: chat and service orders exist; notification preferences, delivery logs, retries, reviews and channel integrations open |
 | 9 | Admin portal and analytics | partial: complete moderation, property verification, complaints, audit and county-level reporting |
@@ -21,7 +21,7 @@ Status key: done, partial, open, blocked.
 
 1. Resolve the payment conflict before any live money integration (D1 in ARCHITECTURE.md).
 2. Finish location hierarchy and import a licensed, provenance-documented boundary dataset for Vihiga and Kisumu.
-3. Implement applications, bookings/reservations and tenancy/exit workflows with database constraints and role-scoped APIs.
+3. Complete applications/bookings with secure document uploads and state notifications; implement tenancy notice, inspection and deposit reconciliation.
 4. Add favourites, reviews, notifications and communication delivery logs.
 5. Finish admin moderation, complaints, reporting and Kenya Data Protection Act workflows.
 6. Integrate the existing React/Vite web app with the real API; remove demo mode from production builds.
