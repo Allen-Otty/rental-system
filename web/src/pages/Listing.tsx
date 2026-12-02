@@ -34,6 +34,48 @@ function Booking({ unit }: { unit: Unit }) {
   );
 }
 
+
+function Apply({ unit }: { unit: Unit }) {
+  const { user } = useAuth();
+  const L = useL();
+  const [employment, setEmployment] = useState("Employed");
+  const [income, setIncome] = useState("");
+  const [occupants, setOccupants] = useState("1");
+  const [moveIn, setMoveIn] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() + 14);
+    const p = (n: number) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  });
+  const [message, setMessage] = useState("");
+  const [terms, setTerms] = useState(false);
+  const mutation = useMutation({
+    mutationFn: () => api("/applications/", { method: "POST", body: {
+      unit: unit.id, employment_status: employment, monthly_income: income || null,
+      occupants: Number(occupants), move_in_date: moveIn, message, terms_accepted: terms,
+    } }),
+  });
+  const err = mutation.error instanceof ApiError ? mutation.error : undefined;
+  if (!user) return <Link className="btn btn-block" to="/login" state={{ from: "/listing/" + unit.id + "#apply" }}>{L("Sign in to apply", "Ingia ili kuomba")}</Link>;
+  if (user.role !== "tenant") return <p className="notice">{L("Rental applications are submitted from a tenant account.", "Maombi ya upangaji yanatumwa kupitia akaunti ya mpangaji.")}</p>;
+  if (mutation.isSuccess) return <p className="notice" role="status"><Icon name="check" />{L("Application submitted. The landlord will review it and notify you of the decision.", "Ombi limetumwa. Mwenye nyumba atalipitia na kukujulisha uamuzi.")}</p>;
+  return (
+    <form className="stack" onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }} noValidate>
+      <TextField label={L("Employment status", "Hali ya ajira")} value={employment} onChange={(e) => setEmployment(e.target.value)} required />
+      <div className="row">
+        <div className="grow"><TextField label={L("Monthly income (KES)", "Mapato ya mwezi (KES)")} type="number" min="0" value={income} onChange={(e) => setIncome(e.target.value)} error={err?.fields.monthly_income} /></div>
+        <div className="grow"><TextField label={L("Occupants", "Wakazi")} type="number" min="1" max="20" value={occupants} onChange={(e) => setOccupants(e.target.value)} error={err?.fields.occupants} /></div>
+      </div>
+      <TextField label={L("Preferred move-in date", "Tarehe ya kuhamia")} type="date" value={moveIn} onChange={(e) => setMoveIn(e.target.value)} required error={err?.fields.move_in_date} />
+      <AreaField label={L("Message to landlord", "Ujumbe kwa mwenye nyumba")} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={1500} />
+      <label className="row small"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />{L("I confirm these details are accurate and consent to the landlord reviewing this application.", "Nathibitisha taarifa hizi ni sahihi na nakubali mwenye nyumba kupitia ombi hili.")}</label>
+      {err && <FormError message={err.message} />}
+      <button className="btn btn-block btn-mango" type="submit" disabled={mutation.isPending || !terms || !moveIn}>
+        {mutation.isPending ? L("Submitting…", "Inatuma…") : L("Submit rental application", "Tuma ombi la upangaji")}
+      </button>
+    </form>
+  );
+}
+
 export default function Listing() {
   const { id } = useParams();
   const t = useT();
@@ -51,7 +93,7 @@ export default function Listing() {
               {u.media.length > 1 && <span className="pill pill-ghost" style={{ position: "absolute", right: 10, bottom: 10, background: "var(--bar)" }}><Icon name="camera" size={14} />1 / {u.media.length}</span>}</div>
             {u.media.length > 1 && <ul className="thumbs" aria-label="Photos">{u.media.slice(0, 6).map((m) => <li key={m.id}><PhotoSlot src={m.url} alt="" ratio="1 / 1" /></li>)}</ul>}
             <div><h1 className="page-title">{u.property_name}</h1><p style={{ fontWeight: 700, marginTop: 14 }}>{L("Unit", "Nyumba")} {u.label} · {u.bedrooms === 0 ? L("Studio", "Studio") : `${u.bedrooms} ${L("bedroom", "chumba")}`}</p>
-              <p className="muted row" style={{ gap: 6 }}><Icon name="pin" size={18} />{[u.estate, u.ward_name, u.county_name].filter(Boolean).join(", ")}</p></div>
+              <p className="muted row" style={{ gap: 6 }}><Icon name="pin" size={18} />{[u.estate, u.subcounty_name, u.ward_name, u.county_name].filter(Boolean).join(", ")}</p></div>
             <section className="card stack" aria-label={L("Price", "Bei")} style={{ ["--gap" as string]: "8px" }}><p className="price big">{kes(u.rent_amount)}<span className="muted">{t("common.perMonth")}</span></p>
               {u.deposit_amount && <p className="muted small row"><Icon name="lock" size={16} />{t("listing.deposit")}: {kes(u.deposit_amount)}</p>}</section>
             <section className="card stack" aria-label={L("Property host", "Mwenye mali")}><p className="small muted">{L("PROPERTY HOST", "MWENYE MALI")}</p>
@@ -62,6 +104,7 @@ export default function Listing() {
                 {u.amenities.slice(0, 6).map((a) => <div key={a}><small>{L("Included", "Imejumuishwa")}</small><strong>{label(a)}</strong></div>)}</div></section>
             {u.description && <p>{u.description}</p>}
             <section className="card stack" id="bk" aria-labelledby="bk-h"><div className="row between"><h2 id="bk-h" className="h3">{L("Schedule a viewing", "Weka ratiba ya ziara")}</h2><Pill tone="mango">{L("Free", "Bure")}</Pill></div><Booking unit={u} /></section>
+            <section className="card stack" id="apply" aria-labelledby="apply-h"><h2 id="apply-h" className="h3">{L("Apply for this home", "Omba nyumba hii")}</h2><p className="muted small">{L("Submit your details for the landlord to review. Approval creates a 48-hour reservation; no rent or deposit is collected by Makao.", "Tuma taarifa zako ili mwenye nyumba azipitie. Uidhinishaji huweka nafasi kwa saa 48; Makao haikusanyi kodi au amana.")}</p><Apply unit={u} /></section>
             <section aria-labelledby="rq"><SectionHead id="rq" title={L("Tenancy requirements", "Mahitaji ya upangaji")} />
               <Accordion title={L("1. National ID or passport", "1. Kitambulisho au pasipoti")} icon="file">{L("A clear copy of your ID, checked once.", "Nakala safi ya kitambulisho chako, hukaguliwa mara moja.")}</Accordion>
               <Accordion title={L("2. Three-month M-Pesa statement", "2. Taarifa ya M-Pesa ya miezi mitatu")} icon="wallet">{L("Shows you can pay rent on time.", "Inaonyesha unaweza kulipa kodi kwa wakati.")}</Accordion>
@@ -70,7 +113,7 @@ export default function Listing() {
           </div>
         )}
       </Async>
-      {q.data && <div className="bottom-bar"><div className="inner"><div className="grow"><p className="small muted">{L("RENT", "KODI")}</p><strong className="h4">{kes(q.data.rent_amount)}</strong><span className="muted small">{t("common.perMonth")}</span></div><a className="btn btn-ghost btn-sm" href="#bk">{L("Book tour", "Weka ziara")}</a><Link className="btn btn-mango btn-sm" to="/chat">{L("Apply", "Omba")}</Link></div></div>}
+      {q.data && <div className="bottom-bar"><div className="inner"><div className="grow"><p className="small muted">{L("RENT", "KODI")}</p><strong className="h4">{kes(q.data.rent_amount)}</strong><span className="muted small">{t("common.perMonth")}</span></div><a className="btn btn-ghost btn-sm" href="#bk">{L("Book tour", "Weka ziara")}</a><a className="btn btn-mango btn-sm" href="#apply">{L("Apply", "Omba")}</a></div></div>}
     </div>
   );
 }
