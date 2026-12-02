@@ -14,6 +14,7 @@ const Stat = ({ label, value, sub, tone }: { label: string; value: string; sub?:
   <div className="card stat"><p className="muted">{label}</p><p className={`stat-n ${tone === "danger" ? "danger" : ""}`}>{value}</p>{sub && <p className="muted">{sub}</p>}</div>
 );
 
+interface RentalApplicationItem { id: number; property_name: string; unit_label: string; applicant_name: string; applicant_phone: string; employment_status: string; monthly_income: string | null; occupants: number; move_in_date: string; status: string; }
 interface Queue { viewings: { id: number; name: string; note: string; budget: string; when: string }[]; applications: { id: number; name: string; note: string; detail: string }[] }
 export function Overview() {
   const L = useL();
@@ -22,6 +23,21 @@ export function Overview() {
   const d = useQuery({ queryKey: ["dash"], queryFn: () => api<Dashboard>("/dashboard/landlord/") });
   const mine = useQuery({ queryKey: ["my-units"], queryFn: () => api<Page<Unit>>("/units/", { query: { scope: "mine" } }) });
   const queue = useQuery({ queryKey: ["queue"], queryFn: () => api<Queue>("/landlord/queue/"), retry: false });
+  const applications = useQuery({
+    queryKey: ["rental-applications"],
+    queryFn: () => api<Page<RentalApplicationItem>>("/applications/"),
+    enabled: !!user && ["landlord", "agent", "admin", "staff"].includes(user.role),
+  });
+  const reviewApplication = useMutation({
+    mutationFn: ({ id, status }: { id: number; status: "under_review" | "approved" | "rejected" }) =>
+      api("/applications/" + id + "/review/", { method: "POST", body: { status } }),
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ["rental-applications"] });
+      qc.invalidateQueries({ queryKey: ["my-units"] });
+      qc.invalidateQueries({ queryKey: ["dash"] });
+      n.show(variables.status === "approved" ? L("Application approved and unit reserved for 48 hours.", "Ombi limeidhinishwa na nyumba imehifadhiwa kwa saa 48.") : L("Application status updated.", "Hali ya ombi imesasishwa."));
+    },
+  });
   const reps = useQuery({ queryKey: ["repairs"], queryFn: () => api<Page<Repair>>("/repairs/") });
   const remind = useMutation({ mutationFn: () => api<{ sent: number }>("/invoices/remind-overdue/", { method: "POST" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["dash"] }) });
   const gen = useMutation({ mutationFn: () => api<{ created: number }>("/invoices/generate/", { method: "POST", body: {} }), onSuccess: () => qc.invalidateQueries() });
@@ -59,10 +75,17 @@ export function Overview() {
               <Progress value={x.occupancy.percent} label={L("Occupancy", "Hali ya nyumba")} />
               {byProp.length > 0 && <ul className="chips-row">{byProp.map(([name, v]) => <li key={name}><Pill tone={v.occ === v.all ? "purple" : "mango"}>{name} ({v.occ}/{v.all})</Pill></li>)}</ul>}
               <Link to="/manage/properties" className="link-btn">{L("Manage properties", "Simamia mali")}</Link></section>
-            <SectionHead title={L("Urgent actions", "Vitendo vya haraka")} action={<span className="pill pill-mango">{x.attention.length + (queue.data ? queue.data.viewings.length + queue.data.applications.length : 0)}</span>} />
+            <SectionHead title={L("Urgent actions", "Vitendo vya haraka")} action={<span className="pill pill-mango">{x.attention.length + (queue.data ? queue.data.viewings.length + queue.data.applications.length : 0) + (applications.data?.results.filter((a) => ["submitted", "under_review"].includes(a.status)).length ?? 0)}</span>} />
             <ul className="stack" style={{ listStyle: "none", padding: 0 }}>
               {queue.data?.viewings.map((v) => <li key={`v${v.id}`} className="card stack" style={{ ["--gap" as string]: "8px" }}><div className="row between"><Pill tone="mint" icon="clock">{L("Viewing request", "Ombi la ziara")}</Pill><span className="small">{v.when}</span></div><div className="row"><Avatar name={v.name} size={48} /><div><strong>{v.name}</strong><p className="muted small">{v.note}</p><Pill tone="purple">{L("Budget", "Bajeti")}: KES {Number(v.budget).toLocaleString("en-KE")}</Pill></div></div>
                 <div className="row"><Link className="btn btn-ghost btn-sm grow" to="/chat">{L("Message", "Ujumbe")}</Link><button type="button" className="btn btn-mango btn-sm grow" onClick={() => n.show(L("Viewing approved.", "Ziara imeidhinishwa."))}>{L("Approve viewing", "Idhinisha ziara")}</button></div></li>)}
+
+              {applications.data?.results.filter((a) => ["submitted", "under_review"].includes(a.status)).map((a) => <li key={"rental-app-" + a.id} className="card stack" style={{ ["--gap" as string]: "8px" }}>
+                <div className="row between"><Pill tone="mint" icon="file">{L("Rental application", "Ombi la upangaji")}</Pill><Pill tone={a.status === "under_review" ? "mango" : "purple"}>{a.status.replace("_", " ")}</Pill></div>
+                <div><strong>{a.applicant_name}</strong><p className="muted small">{a.property_name} · {a.unit_label}</p><p className="muted small">{a.applicant_phone} · {a.employment_status || L("Employment not stated", "Ajira haijaelezwa")} · {a.occupants} {L("occupants", "wakazi")}</p><p className="small">{L("Move in", "Kuhamia")}: {dateShort(a.move_in_date)} · {a.monthly_income ? kes(a.monthly_income) + " / month" : L("Income not stated", "Mapato hayajaelezwa")}</p></div>
+                <div className="row wrapx"><button type="button" className="btn btn-ghost btn-sm" disabled={reviewApplication.isPending || a.status === "under_review"} onClick={() => reviewApplication.mutate({ id: a.id, status: "under_review" })}>{L("Mark reviewing", "Weka inakaguliwa")}</button><button type="button" className="btn btn-mango btn-sm" disabled={reviewApplication.isPending} onClick={() => reviewApplication.mutate({ id: a.id, status: "approved" })}>{L("Approve & reserve", "Idhinisha na hifadhi")}</button><button type="button" className="btn btn-ghost btn-sm" disabled={reviewApplication.isPending} onClick={() => reviewApplication.mutate({ id: a.id, status: "rejected" })}>{L("Decline", "Kataa")}</button></div>
+              </li>)}
+              {reviewApplication.error && <li className="notice" role="alert">{reviewApplication.error instanceof Error ? reviewApplication.error.message : L("Could not update application.", "Haikuwezekana kusasisha ombi.")}</li>}
               {queue.data?.applications.map((a) => <li key={`a${a.id}`} className="card stack" style={{ ["--gap" as string]: "8px" }}><div className="row between"><Pill tone="mint" icon="file">{L("Lease application", "Ombi la kupanga")}</Pill><Pill tone="mango">{L("Pending approval", "Inasubiri")}</Pill></div><div><strong>{a.name}</strong><p className="muted small">{a.note}. {a.detail}</p></div><Link className="btn btn-sm" to="/chat">{L("Review and generate digital lease", "Kagua na uunde mkataba")}</Link></li>)}
               {x.attention.map((a, i) => <li key={i} className="card row between"><div><p><strong>{a.title}</strong></p><p className="muted small">{a.detail}</p></div>{a.type === "rent_overdue" ? <StatusTag status="overdue" /> : a.type === "lease_ending" ? <StatusTag status="scheduled" /> : <StatusTag status="open" />}</li>)}
             </ul>
