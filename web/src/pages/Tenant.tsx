@@ -52,7 +52,7 @@ export function TenantHome() {
             <h2 className="h3" style={{ marginTop: 10 }}>{lease.property_name}</h2>
             <p className="muted">{L("Unit", "Nyumba")} {lease.unit_label}</p>
             <div className="inner row between"><div><p className="small muted">{L("Total rent balance", "Salio la kodi")}</p><p className="big-n"><small>KES</small>{Number(owed).toLocaleString("en-KE")}</p></div><Pill tone="ghost" icon="drop">{kes(lease.rent_amount)}{L("/mo", "/mwezi")}</Pill></div>
-            <Link className="btn btn-mango" to="/mpesa" style={{ marginTop: 14 }}><Icon name="wallet" />{L("Pay via M-Pesa", "Lipa kwa M-Pesa")}</Link>
+            <Link className="btn btn-mango" to="/mpesa" style={{ marginTop: 14 }}><Icon name="wallet" />{L("Rent balance & statements", "Salio la kodi na taarifa")}</Link>
           </Hero>
         ) : leases.isSuccess ? (
           <Hero><h2 className="h3">{L("Find your next home", "Tafuta nyumba yako")}</h2><p className="muted" style={{ margin: "6px 0 14px" }}>{L("Browse verified homes and book a viewing.", "Angalia nyumba zilizothibitishwa na uweke ziara.")}</p><Link className="btn btn-mango" to="/explore">{L("Browse homes", "Tazama nyumba")}</Link></Hero>

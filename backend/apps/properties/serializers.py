@@ -24,6 +24,7 @@ class PropertySerializer(serializers.ModelSerializer):
     latitude = serializers.FloatField(min_value=-90, max_value=90)
     longitude = serializers.FloatField(min_value=-180, max_value=180)
     county_name = serializers.CharField(source="county.name", read_only=True, default=None)
+    subcounty_name = serializers.CharField(source="subcounty.name", read_only=True, default=None)
     constituency_name = serializers.CharField(source="constituency.name", read_only=True, default=None)
     ward_name = serializers.CharField(source="ward.name", read_only=True, default=None)
     unit_count = serializers.IntegerField(source="units.count", read_only=True)
@@ -32,9 +33,9 @@ class PropertySerializer(serializers.ModelSerializer):
     class Meta:
         model = Property
         fields = ["id", "landlord", "name", "property_type", "description", "estate", "landmark", "address_text",
-                  "latitude", "longitude", "county", "county_name", "constituency", "constituency_name",
+                  "latitude", "longitude", "county", "county_name", "subcounty", "subcounty_name", "constituency", "constituency_name",
                   "ward", "ward_name", "unit_count", "created_at"]
-        read_only_fields = ["county", "constituency", "ward", "created_at"]
+        read_only_fields = ["county", "subcounty", "constituency", "ward", "created_at"]
 
     def to_representation(self, instance):
         d = super().to_representation(instance)
@@ -86,6 +87,7 @@ class UnitSerializer(serializers.ModelSerializer):
     latitude = serializers.SerializerMethodField()
     longitude = serializers.SerializerMethodField()
     county_name = serializers.CharField(source="property.county.name", read_only=True, default=None)
+    subcounty_name = serializers.CharField(source="property.subcounty.name", read_only=True, default=None)
     constituency_name = serializers.CharField(source="property.constituency.name", read_only=True, default=None)
     ward_name = serializers.CharField(source="property.ward.name", read_only=True, default=None)
     distance_km = serializers.SerializerMethodField()
@@ -94,7 +96,7 @@ class UnitSerializer(serializers.ModelSerializer):
     class Meta:
         model = Unit
         fields = ["id", "property", "property_name", "property_type", "estate", "landmark", "latitude", "longitude",
-                  "county_name", "constituency_name", "ward_name", "label", "unit_type", "bedrooms", "bathrooms",
+                  "county_name", "subcounty_name", "constituency_name", "ward_name", "label", "unit_type", "bedrooms", "bathrooms",
                   "rent_amount", "deposit_amount", "status", "amenities", "description", "is_active",
                   "distance_km", "media", "created_at"]
         read_only_fields = ["created_at"]
@@ -165,7 +167,7 @@ class SavedSearchSerializer(serializers.ModelSerializer):
     class Meta:
         model = SavedSearch
         fields = ["id", "name", "kind", "latitude", "longitude", "center_lat", "center_lng", "radius_km",
-                  "county", "constituency", "ward", "polygon_geojson", "min_rent", "max_rent", "min_bedrooms",
+                  "county", "subcounty", "constituency", "ward", "polygon_geojson", "min_rent", "max_rent", "min_bedrooms",
                   "unit_types", "channels", "consent_given", "consent_at", "is_active", "created_at"]
         read_only_fields = ["consent_at", "created_at"]
 
@@ -221,8 +223,8 @@ class SavedSearchSerializer(serializers.ModelSerializer):
                 validate_kenya_point(lat, lng)
                 attrs["center"] = Point(lng, lat, srid=4326)
         elif kind == SavedSearch.Kind.AREA:
-            if not (get("ward") or get("constituency") or get("county")):
-                raise serializers.ValidationError("Choose a county, constituency or ward.")
+            if not (get("ward") or get("subcounty") or get("constituency") or get("county")):
+                raise serializers.ValidationError("Choose a county, sub-county, constituency or ward.")
         elif kind == SavedSearch.Kind.POLYGON:
             if "polygon_geojson" in attrs:
                 attrs["polygon"] = self._polygon(attrs["polygon_geojson"])

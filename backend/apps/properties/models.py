@@ -9,7 +9,7 @@ from django.core.validators import MinValueValidator
 from django.db.models import Count, Min, Q
 from django.utils import timezone
 
-from apps.geo.models import Constituency, County, Ward, locate
+from apps.geo.models import Constituency, County, SubCounty, Ward, locate
 
 
 class PropertyType(models.TextChoices):
@@ -50,6 +50,7 @@ class Property(models.Model):
     address_text = models.CharField(max_length=250, blank=True)
     location = models.PointField(geography=True, srid=4326)
     county = models.ForeignKey(County, null=True, blank=True, on_delete=models.SET_NULL, related_name="properties")
+    subcounty = models.ForeignKey(SubCounty, null=True, blank=True, on_delete=models.SET_NULL, related_name="properties")
     constituency = models.ForeignKey(Constituency, null=True, blank=True, on_delete=models.SET_NULL, related_name="properties")
     ward = models.ForeignKey(Ward, null=True, blank=True, on_delete=models.SET_NULL, related_name="properties")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -74,6 +75,7 @@ class Property(models.Model):
         """Derive ward / constituency / county from the pin. Runs on every save."""
         ward = locate(Point(self.location.x, self.location.y, srid=4326))
         self.ward = ward
+        self.subcounty = ward.subcounty if ward else None
         self.constituency = ward.constituency if ward else None
         self.county = ward.county if ward else None
 
@@ -213,7 +215,7 @@ class AgentInvite(models.Model):
 class SavedSearch(models.Model):
     class Kind(models.TextChoices):
         RADIUS = "radius", "Around a point"
-        AREA = "area", "County / constituency / ward"
+        AREA = "area", "County / sub-county / constituency / ward"
         POLYGON = "polygon", "Drawn area"
 
     class Channel(models.TextChoices):
@@ -225,10 +227,11 @@ class SavedSearch(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_searches")
     name = models.CharField(max_length=80)
-    kind = models.CharField(max_length=8, choices=Kind.choices)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
     center = models.PointField(geography=True, srid=4326, null=True, blank=True)
     radius_km = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     county = models.ForeignKey(County, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    subcounty = models.ForeignKey(SubCounty, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
     constituency = models.ForeignKey(Constituency, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
     ward = models.ForeignKey(Ward, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
     polygon = models.PolygonField(geography=True, srid=4326, null=True, blank=True)
@@ -265,8 +268,8 @@ class SavedSearch(models.Model):
             return not s.unit_types or unit.unit_type in s.unit_types
 
         ids = [s.id for s in base.filter(kind=cls.Kind.AREA).filter(
-            Q(ward_id=prop.ward_id) | Q(constituency_id=prop.constituency_id) | Q(county_id=prop.county_id)
-        ).exclude(Q(ward_id=None) & Q(constituency_id=None) & Q(county_id=None)) if type_ok(s)]
+            Q(ward_id=prop.ward_id) | Q(subcounty_id=prop.subcounty_id) | Q(constituency_id=prop.constituency_id) | Q(county_id=prop.county_id)
+        ).exclude(Q(ward_id=None) & Q(subcounty_id=None) & Q(constituency_id=None) & Q(county_id=None)) if type_ok(s)]
         ids += [s.id for s in base.filter(kind=cls.Kind.POLYGON, polygon__intersects=pt) if type_ok(s)]
         radius_candidates = base.filter(kind=cls.Kind.RADIUS).annotate(dist=Distance("center", pt))
         ids += [s.id for s in radius_candidates if type_ok(s) and s.dist.m <= float(s.radius_km) * 1000]

@@ -1,7 +1,7 @@
 # Rental platform backend (Django + PostGIS)
 
 Backend foundation for the Kenya rental platform: phone-OTP auth, roles, landlord verification,
-properties/units with GPS, automatic county/constituency/ward assignment, spatial search, saved
+properties/units with GPS, automatic county/sub-county/constituency/ward assignment, spatial search, saved
 search areas (with consent), media metadata, agent invitations and audit logging.
 
 The existing static frontend in the repo root is untouched. Wiring it to this API is the next milestone.
@@ -23,13 +23,16 @@ Without Docker you need PostgreSQL with PostGIS plus GDAL/GEOS/PROJ installed
 
 ```bash
 python manage.py import_boundaries wards.geojson \
-    --county-field COUNTY_NAM --constituency-field CONSTITUEN --ward-field WARD
+    --county-field COUNTY_NAM --subcounty-field SUBCOUNTY \
+    --constituency-field CONSTITUEN --ward-field WARD
 ```
 
-One ward-level GeoJSON is enough: constituencies and counties are dissolved from the wards.
+One ward-level GeoJSON can contain all levels: sub-counties, constituencies and counties are dissolved from their ward geometries.
 Check your file's property names and pass them with the `--*-field` options.
 **Before production, verify the dataset's provenance, boundary accuracy and licence, and add the
-required attribution.** Constituencies are used as the "sub-county" level.
+required attribution.** Sub-counties and constituencies are separate levels. If the source does not
+contain a genuine sub-county field, do not substitute constituency names; those wards will have a null
+sub-county until a verified source is imported.
 
 ## API (all under `/api/v1/`)
 
@@ -37,7 +40,7 @@ required attribution.** Constituencies are used as the "sub-county" level.
 |---|---|
 | Auth | `POST auth/otp/request/`, `POST auth/otp/verify/` (creates account for new phones), `POST auth/login/` (email or phone + password), `POST auth/refresh/`, `POST auth/password/`, `GET/PATCH me/` |
 | Landlord verification | `GET/POST landlord/verification/` (upload ID docs), `GET admin/verifications/`, `POST admin/verifications/{id}/approve\|reject/`, `GET verification-documents/{id}/file/` (owner or staff only) |
-| Boundaries | `GET geo/counties/`, `geo/constituencies/?county=`, `geo/wards/?constituency=&q=`, `geo/wards/{id}/` (add `?geometry=1&simplify=0.002` for map polygons) |
+| Boundaries | `GET geo/counties/`, `geo/subcounties/?county=`, `geo/constituencies/?county=`, `geo/wards/?subcounty=&constituency=&q=`, `geo/wards/{id}/` (add `?geometry=1&simplify=0.002` for map polygons) |
 | Counts for the map | `GET geo/counts/?level=county\|constituency\|ward&county=\|constituency=` returns available-unit counts only, no listings or geometry |
 | Search | `GET units/nearby/?lat=&lng=&radius_km=`, `units/in-area/?ward=\|constituency=\|county=\|polygon=<GeoJSON>\|bbox=`, `units/markers/?bbox=` (one pin per property), plus filters `min_rent max_rent bedrooms min_bedrooms unit_type=a,b property_type q` |
 | Listings | `properties/`, `units/` (CRUD, scoped by role), `units/{id}/media/` (metadata), `media/cloudinary-signature/` |

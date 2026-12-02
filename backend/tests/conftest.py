@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts import sms
 from apps.accounts.models import Role, User
-from apps.geo.models import Constituency, County, Ward
+from apps.geo.models import Constituency, County, SubCounty, Ward
 from apps.properties.models import Property, Unit
 
 # Synthetic boundaries (squares) -- NOT real Kenyan boundaries.
@@ -48,13 +48,15 @@ def geo(db):
     nairobi = County.objects.create(name="Nairobi", code="047")
     mombasa = County.objects.create(name="Mombasa", code="001")
     westlands = Constituency.objects.create(county=nairobi, name="Westlands")
+    westlands_subcounty = SubCounty.objects.create(county=nairobi, name="Nairobi Central")
     nyali_c = Constituency.objects.create(county=mombasa, name="Nyali")
+    nyali_subcounty = SubCounty.objects.create(county=mombasa, name="Nyali Sub-County")
     wards = {
-        "parklands": Ward.objects.create(county=nairobi, constituency=westlands, name="Parklands", geom=mp(BOXES["parklands"])),
-        "kileleshwa": Ward.objects.create(county=nairobi, constituency=westlands, name="Kileleshwa", geom=mp(BOXES["kileleshwa"])),
-        "nyali": Ward.objects.create(county=mombasa, constituency=nyali_c, name="Nyali", geom=mp(BOXES["nyali"])),
+        "parklands": Ward.objects.create(county=nairobi, constituency=westlands, subcounty=westlands_subcounty, name="Parklands", geom=mp(BOXES["parklands"])),
+        "kileleshwa": Ward.objects.create(county=nairobi, constituency=westlands, subcounty=westlands_subcounty, name="Kileleshwa", geom=mp(BOXES["kileleshwa"])),
+        "nyali": Ward.objects.create(county=mombasa, constituency=nyali_c, subcounty=nyali_subcounty, name="Nyali", geom=mp(BOXES["nyali"])),
     }
-    return {"nairobi": nairobi, "mombasa": mombasa, "westlands": westlands, "wards": wards}
+    return {"nairobi": nairobi, "mombasa": mombasa, "westlands": westlands, "westlands_subcounty": westlands_subcounty, "nyali_subcounty": nyali_subcounty, "wards": wards}
 
 
 def make_user(phone, role, **kw):

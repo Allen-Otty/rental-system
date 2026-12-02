@@ -190,3 +190,24 @@ def test_matching_unit_finds_radius_area_polygon_and_respects_filters_and_consen
     got = set(SavedSearch.matching_unit(unit).values_list("id", flat=True))
     assert got == {radius, poly_id}  # now over the area search's max rent
     assert no_consent not in got and elsewhere not in got
+
+
+def test_subcounty_hierarchy_endpoint_and_property_assignment(client, geo, make_property, landlord):
+    prop = make_property(landlord, *PARKLANDS)
+    assert prop.subcounty_id == geo["westlands_subcounty"].id
+    areas = client.get("/api/v1/geo/subcounties/", {"county": geo["nairobi"].id})
+    assert areas.status_code == 200
+    assert [area["name"] for area in areas.data] == ["Nairobi Central"]
+    wards = client.get("/api/v1/geo/wards/", {"subcounty": geo["westlands_subcounty"].id})
+    assert wards.status_code == 200
+    assert {ward["name"] for ward in wards.data} == {"Parklands", "Kileleshwa"}
+
+
+def test_listing_search_and_counts_support_subcounty(client, geo, make_property, make_unit, landlord):
+    listing = make_unit(make_property(landlord, *PARKLANDS), "SC-1")
+    response = client.get("/api/v1/units/in-area/", {"subcounty": geo["westlands_subcounty"].id})
+    assert response.status_code == 200
+    assert [unit["id"] for unit in response.data["results"]] == [listing.id]
+    counts = client.get("/api/v1/geo/counts/", {"level": "subcounty", "county": geo["nairobi"].id})
+    assert counts.status_code == 200
+    assert counts.data[0]["available_units"] == 1

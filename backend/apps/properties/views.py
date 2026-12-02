@@ -53,7 +53,7 @@ class PropertyViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         u = self.request.user
-        qs = Property.objects.select_related("county", "constituency", "ward")
+        qs = Property.objects.select_related("county", "subcounty", "constituency", "ward")
         if u.is_authenticated and u.is_platform_staff:
             return qs
         if u.is_authenticated and u.role == Role.LANDLORD:
@@ -132,7 +132,7 @@ class UnitViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def _base(self):
-        return Unit.objects.select_related("property", "property__county", "property__constituency",
+        return Unit.objects.select_related("property", "property__county", "property__subcounty", "property__constituency",
                                            "property__ward").prefetch_related("media")
 
     def get_queryset(self):
@@ -202,8 +202,8 @@ class UnitViewSet(viewsets.ModelViewSet):
             from django.contrib.gis.geos import Polygon as P
 
             qs = qs.filter(property__location__intersects=P.from_bbox((minx, miny, maxx, maxy)))
-        elif not any(p.get(k) for k in ("ward", "constituency", "county")):
-            raise ValidationError("Provide ward, constituency, county, polygon or bbox.")
+        elif not any(p.get(k) for k in ("ward", "subcounty", "constituency", "county")):
+            raise ValidationError("Provide ward, subcounty, constituency, county, polygon or bbox.")
         return self._page(qs)
 
     @action(detail=False, methods=["get"])

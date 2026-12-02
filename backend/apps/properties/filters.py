@@ -16,6 +16,7 @@ class UnitFilter(df.FilterSet):
     unit_type = CharInFilter(field_name="unit_type", lookup_expr="in")
     property_type = df.ChoiceFilter(field_name="property__property_type", choices=PropertyType.choices)
     county = df.NumberFilter(field_name="property__county_id")
+    subcounty = df.NumberFilter(field_name="property__subcounty_id")
     constituency = df.NumberFilter(field_name="property__constituency_id")
     ward = df.NumberFilter(field_name="property__ward_id")
     q = df.CharFilter(method="search")
