@@ -28,7 +28,6 @@ def test_import_builds_hierarchy_and_dissolves_geometries(tmp_path):
                  "--subcounty-field", "SUBCOUNTY", "--constituency-field", "CONSTITUEN", "--ward-field", "WARD")
     assert (County.objects.count(), SubCounty.objects.count(), Constituency.objects.count(), Ward.objects.count()) == (1, 1, 1, 2)
     assert Ward.objects.get(name="PARKLANDS".title()).subcounty.name == "Westlands Sub-County"
-    assert client_subcounties_placeholder if False else True
     c = Constituency.objects.get()
     assert c.geom is not None and round(c.geom.area, 4) == round(0.04 * 0.03 * 2, 4)  # two wards merged
     assert County.objects.get().name == "Nairobi"  # normalised casing
@@ -36,8 +35,8 @@ def test_import_builds_hierarchy_and_dissolves_geometries(tmp_path):
 
     # re-running is idempotent
     call_command("import_boundaries", str(f), "--county-field", "COUNTY_NAM",
-                 "--constituency-field", "CONSTITUEN", "--ward-field", "WARD")
-    assert Ward.objects.count() == 2
+                 "--subcounty-field", "SUBCOUNTY", "--constituency-field", "CONSTITUEN", "--ward-field", "WARD")
+    assert Ward.objects.count() == 2 and SubCounty.objects.count() == 1
 
 
 def test_import_errors_are_clear(tmp_path):
