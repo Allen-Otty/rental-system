@@ -50,7 +50,7 @@ function TenantMpesa() {
               <Icon name="wallet" />{L("Demo M-Pesa prompt", "Jaribu ombi la M-Pesa")}
             </button>
           ) : (
-            {sum.data?.payment_destinations?.length ? <div className="stack" style={{ marginTop: 14 }}>
+            sum.data?.payment_destinations?.length ? <div className="stack" style={{ marginTop: 14 }}>
               <p className="small">{L("Verified landlord payment destinations. Pay directly to the landlord and keep your M-Pesa or bank receipt.", "Njia za malipo za mwenye nyumba zilizothibitishwa. Lipa moja kwa moja na uhifadhi risiti ya M-Pesa au benki.")}</p>
               {sum.data.payment_destinations.map((destination) => <div key={destination.id} className="card stack" style={{ ["--gap" as string]: "6px" }}>
                 <div className="row between"><strong>{destination.label}</strong>{destination.is_primary && <Pill tone="mint">{L("Primary", "Kuu")}</Pill>}</div>
@@ -65,7 +65,7 @@ function TenantMpesa() {
                 "Rent and deposits are paid directly to your landlord. Verified payment details have not been added yet; contact your landlord to confirm their official Till, Paybill or bank details before paying.",
                 "Kodi na amana hulipwa moja kwa moja kwa mwenye nyumba. Maelezo ya malipo yaliyothibitishwa bado hayajawekwa; wasiliana na mwenye nyumba kuthibitisha Till, Paybill au akaunti rasmi kabla ya kulipa."
               )}</span>
-            </div>}
+            </div>
           )}
         </Hero>
         {n.node}
