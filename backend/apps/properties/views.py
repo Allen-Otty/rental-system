@@ -132,7 +132,7 @@ class UnitViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def _base(self):
-        return Unit.objects.select_related("property", "property__county", "property__constituency",
+        return Unit.objects.select_related("property", "property__county", "property__subcounty", "property__constituency",
                                            "property__ward").prefetch_related("media")
 
     def get_queryset(self):
