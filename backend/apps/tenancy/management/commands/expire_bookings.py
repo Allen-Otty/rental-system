@@ -16,7 +16,7 @@ class Command(BaseCommand):
         expired = 0
         with transaction.atomic():
             bookings = RentalBooking.objects.select_for_update().filter(
-                status=RentalBookingStatus.RESERVED, expires_at__lte=now
+                status__in=[RentalBookingStatus.RESERVED, RentalBookingStatus.CONFIRMED], expires_at__lte=now
             ).select_related("unit")
             for booking in bookings:
                 booking.status = RentalBookingStatus.EXPIRED
