@@ -18,10 +18,10 @@ from apps.properties.models import Unit, UnitStatus
 
 from . import services
 from .models import (LandlordSettings, Lease, LeaseStatus, MaintenanceRequest, MaintenanceUpdate, RentInvoice, RepairStatus,
-                     RentalApplication, RentalApplicationStatus, RentalBooking, RentalBookingStatus,
+                     LandlordPaymentDestination, RentalApplication, RentalApplicationStatus, RentalBooking, RentalBookingStatus,
                      Vendor, ViewingRequest, ViewingStatus)
 from .serializers import (InvoiceSerializer, LandlordSettingsSerializer, LeaseSerializer, MaintenanceSerializer, PaymentSerializer,
-                          RentalApplicationSerializer, RentalBookingSerializer, VendorSerializer, ViewingSerializer)
+                          LandlordPaymentDestinationSerializer, RentalApplicationSerializer, RentalBookingSerializer, VendorSerializer, ViewingSerializer)
 
 
 def managed_units(user):
@@ -266,6 +266,60 @@ class ViewingViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.Retr
         serializer.instance.status = new_status
         serializer.instance.save(update_fields=["status"])
         log_action(u, f"viewing.{new_status}", inst)
+
+
+class LandlordPaymentDestinationViewSet(viewsets.ModelViewSet):
+    serializer_class = LandlordPaymentDestinationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_platform_staff:
+            return LandlordPaymentDestination.objects.select_related("landlord", "verified_by")
+        if user.role == Role.LANDLORD:
+            return LandlordPaymentDestination.objects.filter(landlord=user).select_related("landlord", "verified_by")
+        return LandlordPaymentDestination.objects.none()
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.role != Role.LANDLORD:
+            raise PermissionDenied("Only landlords can register their own payment destinations.")
+        with transaction.atomic():
+            if serializer.validated_data.get("is_primary"):
+                LandlordPaymentDestination.objects.filter(landlord=user, is_primary=True).update(is_primary=False)
+            serializer.save(landlord=user, is_verified=False)
+
+    def perform_update(self, serializer):
+        destination = serializer.instance
+        if not self.request.user.is_platform_staff and destination.landlord_id != self.request.user.id:
+            raise PermissionDenied("You cannot edit another landlord's payment destination.")
+        with transaction.atomic():
+            if serializer.validated_data.get("is_primary"):
+                LandlordPaymentDestination.objects.filter(
+                    landlord=destination.landlord, is_primary=True
+                ).exclude(pk=destination.pk).update(is_primary=False)
+            serializer.save(is_verified=False, verified_by=None, verified_at=None)
+
+    def perform_destroy(self, instance):
+        if not self.request.user.is_platform_staff and instance.landlord_id != self.request.user.id:
+            raise PermissionDenied("You cannot deactivate another landlord's payment destination.")
+        instance.is_active = False
+        instance.is_primary = False
+        instance.save(update_fields=["is_active", "is_primary", "updated_at"])
+
+    @action(detail=True, methods=["post"])
+    def verify(self, request, pk=None):
+        if not request.user.is_platform_staff:
+            raise PermissionDenied("Only platform administrators can verify payment destinations.")
+        destination = self.get_object()
+        destination.is_verified = True
+        destination.verified_by = request.user
+        destination.verified_at = timezone.now()
+        destination.save(update_fields=["is_verified", "verified_by", "verified_at", "updated_at"])
+        log_action(request.user, "payment_destination.verified", destination, landlord=destination.landlord_id)
+        return Response(self.get_serializer(destination).data)
+
 
 
 class RentalApplicationViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, mixins.RetrieveModelMixin,
