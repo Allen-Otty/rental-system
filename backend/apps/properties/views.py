@@ -202,8 +202,8 @@ class UnitViewSet(viewsets.ModelViewSet):
             from django.contrib.gis.geos import Polygon as P
 
             qs = qs.filter(property__location__intersects=P.from_bbox((minx, miny, maxx, maxy)))
-        elif not any(p.get(k) for k in ("ward", "constituency", "county")):
-            raise ValidationError("Provide ward, constituency, county, polygon or bbox.")
+        elif not any(p.get(k) for k in ("ward", "subcounty", "constituency", "county")):
+            raise ValidationError("Provide ward, subcounty, constituency, county, polygon or bbox.")
         return self._page(qs)
 
     @action(detail=False, methods=["get"])
