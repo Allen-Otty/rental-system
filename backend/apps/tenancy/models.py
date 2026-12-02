@@ -282,3 +282,43 @@ class RentalBooking(models.Model):
                 name="one_active_booking_per_unit",
             )
         ]
+
+
+
+class LandlordPaymentMethod(models.TextChoices):
+    MPESA_TILL = "mpesa_till", "M-Pesa Till"
+    MPESA_PAYBILL = "mpesa_paybill", "M-Pesa Paybill"
+    BANK = "bank", "Bank transfer"
+
+
+class LandlordPaymentDestination(models.Model):
+    """A landlord-owned payment destination. Tenants see only active, admin-verified records."""
+    landlord = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payment_destinations")
+    method = models.CharField(max_length=16, choices=LandlordPaymentMethod.choices)
+    label = models.CharField(max_length=80)
+    account_name = models.CharField(max_length=120)
+    account_reference = models.CharField(max_length=64)
+    paybill_account = models.CharField(max_length=64, blank=True)
+    bank_name = models.CharField(max_length=100, blank=True)
+    phone_number = models.CharField(max_length=16, blank=True)
+    instructions = models.CharField(max_length=300, blank=True)
+    is_primary = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    is_verified = models.BooleanField(default=False, db_index=True)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="verified_payment_destinations")
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_primary", "label"]
+        constraints = [
+            models.UniqueConstraint(fields=["landlord", "method", "account_reference"],
+                                    name="unique_landlord_payment_destination"),
+            models.UniqueConstraint(fields=["landlord"], condition=Q(is_primary=True),
+                                    name="one_primary_payment_destination_per_landlord"),
+        ]
+
+    def __str__(self):
+        return f"{self.label} ({self.get_method_display()})"
