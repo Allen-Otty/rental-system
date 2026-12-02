@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, type Page } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { dateShort, kes } from "../lib/format";
 import type { Invoice, Lease, Unit } from "../lib/types";
 import { AreaField, FormError, Icon, PhotoSlot, TextField } from "../components/ui";
 import { Hero, Pill, Progress, SectionHead, Tile, useL } from "../components/kit";
+
+interface TenantApplication { id: number; property_name: string; unit_label: string; status: string; move_in_date: string; booking_id: number | null; }
+interface TenantBooking { id: number; property_name: string; unit_label: string; status: string; agreed_rent: string; deposit_amount: string; expires_at: string; }
 
 export interface Order { title: string; eta: string; step: number; rider: { name: string; plate: string; rating: number | null; trips: number } }
 
@@ -33,6 +36,26 @@ export function TenantHome() {
   const leases = useQuery({ queryKey: ["leases"], queryFn: () => api<Page<Lease>>("/leases/") });
   const inv = useQuery({ queryKey: ["invoices"], queryFn: () => api<Page<Invoice>>("/invoices/") });
   const units = useQuery({ queryKey: ["units", "featured"], queryFn: () => api<Page<Unit>>("/units/", { query: { page_size: 3 } }) });
+  const qc = useQueryClient();
+  const applications = useQuery({
+    queryKey: ["rental-applications"],
+    queryFn: () => api<Page<TenantApplication>>("/applications/"),
+    enabled: user?.role === "tenant",
+  });
+  const bookings = useQuery({
+    queryKey: ["rental-bookings"],
+    queryFn: () => api<Page<TenantBooking>>("/rental-bookings/"),
+    enabled: user?.role === "tenant",
+  });
+  const bookingAction = useMutation({
+    mutationFn: ({ id, action }: { id: number; action: "confirm" | "cancel" }) =>
+      api("/rental-bookings/" + id + "/" + action + "/", { method: "POST" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["rental-bookings"] });
+      qc.invalidateQueries({ queryKey: ["rental-applications"] });
+      qc.invalidateQueries({ queryKey: ["units", "featured"] });
+    },
+  });
   const lease = leases.data?.results[0];
   const owed = (inv.data?.results ?? []).reduce((s, i) => s + Number(i.balance), 0);
   const [title, setTitle] = useState("");
@@ -57,6 +80,13 @@ export function TenantHome() {
         ) : leases.isSuccess ? (
           <Hero><h2 className="h3">{L("Find your next home", "Tafuta nyumba yako")}</h2><p className="muted" style={{ margin: "6px 0 14px" }}>{L("Browse verified homes and book a viewing.", "Angalia nyumba zilizothibitishwa na uweke ziara.")}</p><Link className="btn btn-mango" to="/explore">{L("Browse homes", "Tazama nyumba")}</Link></Hero>
         ) : null}
+
+
+        {(applications.data?.results.length || bookings.data?.results.length) ? <section className="stack" aria-labelledby="my-apps"><SectionHead id="my-apps" title={L("My rental applications & reservations", "Maombi na nafasi zangu za nyumba")} />
+          {applications.data?.results.map((a) => <div key={"application-" + a.id} className="card row between"><div className="grow"><strong>{a.property_name} · {a.unit_label}</strong><p className="muted small">{L("Move in", "Kuhamia")}: {dateShort(a.move_in_date)}</p><Pill tone={a.status === "approved" ? "mint" : a.status === "rejected" ? "danger" : "mango"}>{a.status.replace("_", " ")}</Pill></div></div>)}
+          {bookings.data?.results.filter((b) => ["reserved", "confirmed"].includes(b.status)).map((b) => <div key={"booking-" + b.id} className="card stack"><div className="row between"><strong>{b.property_name} · {b.unit_label}</strong><Pill tone="mint">{b.status}</Pill></div><p className="small muted">{L("Reservation expires", "Nafasi inaisha")}: {new Date(b.expires_at).toLocaleString()}</p><p>{L("Rent", "Kodi")}: {kes(b.agreed_rent)} · {L("Deposit", "Amana")}: {kes(b.deposit_amount)}</p><div className="row wrapx">{b.status === "reserved" && <button className="btn btn-mango btn-sm" disabled={bookingAction.isPending} onClick={() => bookingAction.mutate({ id: b.id, action: "confirm" })}>{L("Confirm reservation", "Thibitisha nafasi")}</button>}<button className="btn btn-ghost btn-sm" disabled={bookingAction.isPending} onClick={() => bookingAction.mutate({ id: b.id, action: "cancel" })}>{L("Cancel reservation", "Ghairi nafasi")}</button></div></div>)}
+          {bookingAction.error && <p className="notice" role="alert">{bookingAction.error instanceof Error ? bookingAction.error.message : L("Could not update reservation.", "Haikuwezekana kusasisha nafasi.")}</p>}
+        </section> : null}
 
         <OrderTracker />
 
