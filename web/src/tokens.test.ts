@@ -30,7 +30,7 @@ for (const [name, t] of [["light", light]] as const) {
   });
 }
 describe("hero text on the mint gradient", () => {
-  it("dark text on the light mint and light text on the deep mint stay readable", () => {
+  it("dark text and purple accents stay readable on the light mint gradient", () => {
     expect(ratio(light.text, "#BDEBD6")).toBeGreaterThanOrEqual(7);
     expect(ratio(light.accent, "#BDEBD6")).toBeGreaterThanOrEqual(3); // large headline text needs 3:1
   });

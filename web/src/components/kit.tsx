@@ -32,6 +32,10 @@ export function Accordion({ title, icon, children }: { title: string; icon?: str
   return <details className="acc"><summary>{icon && <Icon name={icon} size={20} />}<span>{title}</span><Icon name="chev" size={18} /></summary><div className="acc-body">{children}</div></details>;
 }
 /** A calm notice used when a demo-only action is tapped. */
+export function useNotice() {
+  const [msg, setMsg] = useState("");
+  return { msg, show: (m: string) => setMsg(m), node: msg ? <p className="notice" role="status"><Icon name="check" />{msg}</p> : null };
+}
 export function LangToggle() {
   const { lang, setLang, t } = useI18n();
   return (
