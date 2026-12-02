@@ -27,7 +27,7 @@ python manage.py import_boundaries wards.geojson \
     --constituency-field CONSTITUEN --ward-field WARD
 ```
 
-One ward-level GeoJSON is enough: constituencies and counties are dissolved from the wards.
+One ward-level GeoJSON can contain all levels: sub-counties, constituencies and counties are dissolved from their ward geometries.
 Check your file's property names and pass them with the `--*-field` options.
 **Before production, verify the dataset's provenance, boundary accuracy and licence, and add the
 required attribution.** Sub-counties and constituencies are separate levels. If the source does not
