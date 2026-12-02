@@ -60,7 +60,7 @@ export function Overview() {
               <Progress value={pct} label={L("Rent collected", "Kodi iliyokusanywa")} />
               <div className="stat-row"><div><strong>{x.occupancy.occupied}</strong><small>{L("Occupied", "Zimejaa")}</small></div><div><strong>{x.occupancy.total - x.occupancy.occupied}</strong><small>{L("Vacant", "Wazi")}</small></div><div><strong>{x.arrears.tenants}</strong><small>{L("Overdue", "Zimechelewa")}</small></div></div>
               <button type="button" className="btn btn-mango" style={{ marginTop: 14 }} onClick={() => remind.mutate()} disabled={remind.isPending}><Icon name="chat" />{L("Send M-Pesa rent reminder SMS", "Tuma SMS ya kikumbusho cha kodi")} ({x.arrears.tenants})</button>
-              <Link className="btn btn-dark" to="/mpesa"><Icon name="wallet" />{L("Withdraw net payout", "Toa malipo")}</Link>
+              <Link className="btn btn-dark" to="/mpesa"><Icon name="wallet" />{L("Wallet activity (services)", "Historia ya pochi")}</Link>
               <p role="status" aria-live="polite" className="small muted">{remind.data && L(`${remind.data.sent} reminders sent.`, `Vikumbusho ${remind.data.sent} vimetumwa.`)}{gen.data && L(` ${gen.data.created} invoices created.`, ` Ankara ${gen.data.created} zimeundwa.`)}</p>
             </Hero>
             <SectionHead title={L("Management tools", "Zana za usimamizi")} />
@@ -92,7 +92,7 @@ export function Overview() {
             {n.node}
             {open.length > 0 && <><SectionHead title={L("Active maintenance", "Matengenezo yanayoendelea")} action={<span className="small muted">{open.length} {L("in progress", "yanaendelea")}</span>} />
               <ul className="stack" style={{ listStyle: "none", padding: 0 }}>{open.slice(0, 2).map((r) => <li key={r.id} className="card row between"><div><Pill tone={r.priority === "high" ? "danger" : "mint"}>{r.priority}</Pill><p style={{ marginTop: 6 }}><strong>{r.title}</strong></p><p className="muted small">{r.unit_label}, {r.property_name}</p></div><StatusTag status={r.status} /></li>)}</ul></>}
-            <p className="strip"><Icon name="shield" size={18} /><span className="grow small">{L("Deposits and M-Pesa receipts are recorded on Makao for both you and your tenants.", "Amana na risiti za M-Pesa zinarekodiwa kwenye Makao kwa wewe na wapangaji wako.")}</span></p>
+            <p className="strip"><Icon name="shield" size={18} /><span className="grow small">{L("Tenants pay rent and deposits directly to you. Record confirmed payments in Makao; the platform does not collect or hold rent.", "Amana na risiti za M-Pesa zinarekodiwa kwenye Makao kwa wewe na wapangaji wako.")}</span></p>
             {user?.landlord_verified === false && <p className="notice" role="note"><Icon name="alert" />{L("Your account is waiting for admin verification before listings go public.", "Akaunti yako inasubiri uthibitisho wa msimamizi kabla matangazo hayajaonekana.")}</p>}
           </div>); }}</Async></div>
   );
