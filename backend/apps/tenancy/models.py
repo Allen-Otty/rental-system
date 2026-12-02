@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q, Sum
+from django.utils import timezone
 
 from apps.accounts.storage import get_private_storage
 from apps.properties.models import Unit, UnitStatus
@@ -204,3 +205,80 @@ class ViewingRequest(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+
+class RentalApplicationStatus(models.TextChoices):
+    SUBMITTED = "submitted", "Submitted"
+    UNDER_REVIEW = "under_review", "Under review"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+    WITHDRAWN = "withdrawn", "Withdrawn"
+
+
+class RentalApplication(models.Model):
+    """A tenant's application for one advertised rental unit."""
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="applications")
+    applicant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="rental_applications")
+    message = models.TextField(blank=True, max_length=1500)
+    employment_status = models.CharField(max_length=60, blank=True)
+    monthly_income = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    occupants = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(20)])
+    move_in_date = models.DateField()
+    terms_accepted = models.BooleanField(default=False)
+    status = models.CharField(max_length=12, choices=RentalApplicationStatus.choices,
+                              default=RentalApplicationStatus.SUBMITTED, db_index=True)
+    landlord_note = models.TextField(blank=True, max_length=1500)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="reviewed_rental_applications")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["unit", "applicant"],
+                condition=Q(status__in=["submitted", "under_review", "approved"]),
+                name="one_active_rental_application_per_tenant_unit",
+            )
+        ]
+
+
+def _booking_expiry():
+    return timezone.now() + timedelta(hours=48)
+
+
+class RentalBookingStatus(models.TextChoices):
+    RESERVED = "reserved", "Reserved"
+    CONFIRMED = "confirmed", "Confirmed by tenant"
+    CANCELLED = "cancelled", "Cancelled"
+    EXPIRED = "expired", "Expired"
+    CONVERTED = "converted", "Converted to tenancy"
+
+
+class RentalBooking(models.Model):
+    """A time-limited reservation created only after a landlord approves an application."""
+    application = models.OneToOneField(RentalApplication, on_delete=models.PROTECT, related_name="booking")
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="rental_bookings")
+    tenant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="rental_bookings")
+    landlord = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="landlord_rental_bookings")
+    agreed_rent = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(1)])
+    deposit_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    expires_at = models.DateTimeField(default=_booking_expiry, db_index=True)
+    status = models.CharField(max_length=12, choices=RentalBookingStatus.choices,
+                              default=RentalBookingStatus.RESERVED, db_index=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["unit"],
+                condition=Q(status__in=["reserved", "confirmed"]),
+                name="one_active_booking_per_unit",
+            )
+        ]
