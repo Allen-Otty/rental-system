@@ -1,1 +1,1 @@
-{"rewrites":[{"source":"/rental-system","destination":"/"},{"source":"/rental-system/","destination":"/"},{"source":"/rental-system/:path*","destination":"/:path*"}]}
+{"redirects":[{"source":"/","destination":"/rental-system/","permanent":false}],"rewrites":[{"source":"/rental-system","destination":"/"},{"source":"/rental-system/","destination":"/"},{"source":"/rental-system/:path*","destination":"/:path*"}]}
